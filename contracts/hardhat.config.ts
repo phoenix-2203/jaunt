@@ -1,4 +1,4 @@
-import { defineConfig } from "hardhat/config";
+import { configVariable, defineConfig } from "hardhat/config";
 import hardhatToolboxViemPlugin from "@nomicfoundation/hardhat-toolbox-viem";
 
 export default defineConfig({
@@ -14,5 +14,24 @@ export default defineConfig({
   },
   test: {
     solidity: { fuzz: { runs: 512 } },
+  },
+  networks: {
+    bsc: {
+      type: "http",
+      chainType: "l1",
+      chainId: 56,
+      url: configVariable("BSC_RPC_URL"),
+      accounts: [configVariable("DEPLOYER_PRIVATE_KEY")],
+    },
+    bscTestnet: {
+      type: "http",
+      chainType: "l1",
+      chainId: 97,
+      url: configVariable("BSC_TESTNET_RPC_URL"),
+      accounts: [configVariable("DEPLOYER_PRIVATE_KEY")],
+    },
+  },
+  verify: {
+    etherscan: { apiKey: configVariable("ETHERSCAN_API_KEY") },
   },
 });
