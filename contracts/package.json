@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Jaunt contracts: one-payment intent addresses on BNB Chain",
   "scripts": {
-    "test": "hardhat test solidity",
+    "test": "hardhat test",
     "build": "hardhat build",
     "test:fork": "hardhat test solidity --build-profile production test/fork/BscMainnetFork.t.sol"
   },
@@ -18,5 +18,8 @@
     "hardhat": "^3.25.0",
     "typescript": "^7.1.2",
     "viem": "^2.58.14"
+  },
+  "dependencies": {
+    "@jaunt/sdk": "0.1.0"
   }
 }

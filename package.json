@@ -1,0 +1,9 @@
+{
+  "name": "jaunt",
+  "private": true,
+  "type": "module",
+  "workspaces": ["contracts", "sdk"],
+  "scripts": {
+    "test": "npm run test --workspaces --if-present"
+  }
+}
