@@ -22,6 +22,7 @@
     "viem": "^2.58.14"
   },
   "dependencies": {
+    "@jaunt/executor": "0.1.0",
     "@jaunt/sdk": "0.1.0"
   }
 }
