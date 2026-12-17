@@ -4,7 +4,8 @@
   "description": "Jaunt contracts: one-payment intent addresses on BNB Chain",
   "scripts": {
     "test": "hardhat test solidity",
-    "build": "hardhat build"
+    "build": "hardhat build",
+    "test:fork": "hardhat test solidity --build-profile production test/fork/BscMainnetFork.t.sol"
   },
   "license": "MIT",
   "type": "module",
