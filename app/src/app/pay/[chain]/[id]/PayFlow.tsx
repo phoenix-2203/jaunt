@@ -1,0 +1,408 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Address, Hex } from "viem";
+import QRCode from "qrcode";
+import { jauntFactoryViewAbi, newPayKeys, payKeysFromCode, zip321Uri, type PayKeys, type OneClickQuote } from "@jaunt/sdk";
+import { CHAINS, isDeployed } from "@/lib/chains";
+import { erc20Abi, memoHash, planInvoicePayment, publicClient, readInvoice, vaultCodeHash, type Invoice, type PayPlan } from "@/lib/invoice";
+import { fmtAmount, fmtDate, fmtDuration, short } from "@/lib/format";
+
+type Quote = { vault: Address; fundAmount: string; quote: OneClickQuote; deadline: string };
+type Track = { swap?: string; vaultBalance?: bigint; closed?: boolean; paid?: boolean; checkedAt?: number };
+
+const storeKey = (chainId: number, id: string) => `jaunt:pay:${chainId}:${id}`;
+
+export function PayFlow({ chainId, invoiceId, note }: { chainId: 56 | 97; invoiceId: string; note: string }) {
+  const c = CHAINS[chainId];
+  const [invoice, setInvoice] = useState<Invoice>();
+  const [codeHash, setCodeHash] = useState<Hex>();
+  const [error, setError] = useState("");
+  const [keys, setKeys] = useState<PayKeys>();
+  const [saved, setSaved] = useState(false);
+  const [remember, setRemember] = useState(true);
+  const [restoreInput, setRestoreInput] = useState("");
+  const [refundTo, setRefundTo] = useState("");
+  const [quote, setQuote] = useState<Quote>();
+  const [busy, setBusy] = useState("");
+  const [sim, setSim] = useState<{ hash: string | null }>();
+  const [track, setTrack] = useState<Track>({});
+  const [registered, setRegistered] = useState<"no" | "yes" | "skipped">("no");
+
+  // Load the invoice and the factory's vault code hash.
+  useEffect(() => {
+    if (!isDeployed(c)) return setError(`Jaunt isn't deployed on ${c.label} yet.`);
+    let live = true;
+    Promise.all([readInvoice(c, c.book, BigInt(invoiceId)), vaultCodeHash(c, c.factory)])
+      .then(([inv, h]) => live && (setInvoice(inv), setCodeHash(h)))
+      .catch(() => live && setError("This invoice doesn't exist on chain."));
+    return () => {
+      live = false;
+    };
+  }, [c, invoiceId]);
+
+  // Restore a pay code kept on this device for this invoice.
+  useEffect(() => {
+    try {
+      const kept = localStorage.getItem(storeKey(chainId, invoiceId));
+      if (kept) {
+        setKeys(payKeysFromCode(kept));
+        setSaved(true);
+      }
+    } catch {
+      /* storage blocked: the payer keeps the code themselves */
+    }
+  }, [chainId, invoiceId]);
+
+  const plan: PayPlan | undefined = useMemo(() => {
+    if (!invoice || !codeHash || !keys || !isDeployed(c)) return undefined;
+    return planInvoicePayment({ factory: c.factory, codeHash, book: c.book, invoice, keys });
+  }, [invoice, codeHash, keys, c]);
+
+  const noteOk = note ? invoice && memoHash(note) === invoice.memo : undefined;
+  const now = Math.floor(Date.now() / 1000);
+  const expired = invoice ? Number(invoice.expiry) <= now : false;
+
+  function confirmSaved() {
+    if (!keys) return;
+    setSaved(true);
+    try {
+      if (remember) localStorage.setItem(storeKey(chainId, invoiceId), keys.code);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function restore() {
+    try {
+      setKeys(payKeysFromCode(restoreInput));
+      setSaved(true);
+      setError("");
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  // Tell the executor about this vault so it executes as soon as the money lands.
+  useEffect(() => {
+    if (!plan || !keys || !saved || registered !== "no") return;
+    if (!c.executorUrl) return setRegistered("skipped");
+    fetch(`${c.executorUrl}/intents`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: plan.action, reclaimKey: keys.reclaimKey, vault: plan.vault }, (_, v) => (typeof v === "bigint" ? v.toString() : v)),
+    })
+      .then((r) => setRegistered(r.ok ? "yes" : "skipped"))
+      .catch(() => setRegistered("skipped"));
+  }, [plan, keys, saved, registered, c.executorUrl]);
+
+  async function getQuote() {
+    if (!keys || !plan) return;
+    setBusy("quote");
+    setError("");
+    try {
+      const r = await fetch("/api/quote", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ invoiceId, reclaimKey: keys.reclaimKey, receiptKey: keys.receiptKey, refundTo: refundTo.trim() }),
+      });
+      const b = await r.json();
+      if (!r.ok) throw new Error(b.error ?? "Quote failed.");
+      // Never trust the server's vault: it must equal the one computed here from the pay code.
+      if (String(b.vault).toLowerCase() !== plan.vault.toLowerCase()) throw new Error("The quote points at a different address. Not showing it.");
+      if (b.fundAmount !== plan.fundAmount.toString()) throw new Error("The quote is for a different amount. Not showing it.");
+      setQuote(b);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function simulate() {
+    if (!keys) return;
+    setBusy("sim");
+    setError("");
+    try {
+      const r = await fetch("/api/simulate", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ invoiceId, reclaimKey: keys.reclaimKey, receiptKey: keys.receiptKey }),
+      });
+      const b = await r.json();
+      if (!r.ok) throw new Error(b.error ?? "Simulator failed.");
+      setSim({ hash: b.hash });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  // Poll 1Click and the chain until the invoice is paid.
+  const poll = useCallback(async () => {
+    if (!plan || !invoice || !isDeployed(c)) return;
+    const pc = publicClient(c);
+    const [bal, closed, inv, swap] = await Promise.all([
+      pc.readContract({ address: invoice.token, abi: erc20Abi, functionName: "balanceOf", args: [plan.vault] }).catch(() => undefined),
+      pc.readContract({ address: c.factory, abi: jauntFactoryViewAbi, functionName: "closed", args: [plan.vault] }).catch(() => undefined),
+      readInvoice(c, c.book, invoice.id).catch(() => undefined),
+      quote
+        ? fetch(`/api/status?depositAddress=${encodeURIComponent(quote.quote.depositAddress)}`)
+            .then((r) => (r.ok ? r.json() : undefined))
+            .then((b) => b?.status as string | undefined)
+            .catch(() => undefined)
+        : Promise.resolve(undefined),
+    ]);
+    setTrack((t) => ({ swap: swap ?? t.swap, vaultBalance: bal ?? t.vaultBalance, closed: closed ?? t.closed, paid: inv?.paid ?? t.paid, checkedAt: Date.now() }));
+  }, [plan, invoice, c, quote]);
+
+  const timer = useRef<ReturnType<typeof setInterval>>(undefined);
+  useEffect(() => {
+    if (!plan || !saved) return;
+    void poll();
+    timer.current = setInterval(() => void poll(), 6000);
+    return () => clearInterval(timer.current);
+  }, [plan, saved, poll]);
+  useEffect(() => {
+    if (track.paid) clearInterval(timer.current);
+  }, [track.paid]);
+
+  if (error && !invoice) return <p className="notice danger">{error}</p>;
+  if (!invoice) return <p className="muted">Reading the invoice from {c.label}…</p>;
+
+  const amount = `${fmtAmount(invoice.amount, c.tokenDecimals)} ${c.tokenSymbol}`;
+  const paidByOther = invoice.paid && !keys;
+
+  return (
+    <div className="stack">
+      {!c.live && <p className="notice warn">BNB testnet simulator. Valueless test tokens stand in for the ZEC swap. Nothing here is real money.</p>}
+
+      <section className="card">
+        <p className="eyebrow">Invoice #{invoice.id.toString()} on {c.label}</p>
+        <p className="amount">{amount}</p>
+        <dl className="rows">
+          <div>
+            <dt>To</dt>
+            <dd className="mono">
+              <a href={`${c.explorer}/address/${invoice.payee}`} target="_blank" rel="noreferrer">
+                {short(invoice.payee)}
+              </a>
+            </dd>
+          </div>
+          <div>
+            <dt>Due by</dt>
+            <dd>{fmtDate(invoice.expiry)}</dd>
+          </div>
+          {note && (
+            <div>
+              <dt>Note</dt>
+              <dd>
+                {note} <span className={noteOk ? "tag ok" : "tag bad"}>{noteOk ? "matches the invoice" : "doesn't match the invoice"}</span>
+              </dd>
+            </div>
+          )}
+          <div>
+            <dt>Status</dt>
+            <dd>{invoice.paid || track.paid ? <span className="tag ok">Paid</span> : expired ? <span className="tag bad">Expired</span> : <span className="tag">Open</span>}</dd>
+          </div>
+        </dl>
+      </section>
+
+      {paidByOther && <p className="notice">This invoice is already paid. If you paid it, open your receipt with your pay code.</p>}
+
+      {!invoice.paid && !expired && !keys && (
+        <section className="card">
+          <h2>1. Your pay code</h2>
+          <p>
+            Jaunt makes a one-time code for this payment. It never leaves this browser. With it you can get the money back if the swap stalls, and prove later that you paid,
+            without showing your wallet.
+          </p>
+          <button className="btn primary" onClick={() => setKeys(newPayKeys())}>
+            Make my pay code
+          </button>
+          <details>
+            <summary>I already have a pay code for this invoice</summary>
+            <div className="inline">
+              <input value={restoreInput} onChange={(e) => setRestoreInput(e.target.value)} placeholder="jaunt1-…" aria-label="Pay code" />
+              <button className="btn" onClick={restore}>
+                Use it
+              </button>
+            </div>
+          </details>
+        </section>
+      )}
+
+      {keys && !saved && (
+        <section className="card">
+          <h2>1. Save your pay code</h2>
+          <p className="code mono" aria-label="Your pay code">
+            {keys.code}
+          </p>
+          <div className="inline">
+            <button className="btn" onClick={() => navigator.clipboard?.writeText(keys.code)}>
+              Copy
+            </button>
+            <a
+              className="btn"
+              download={`jaunt-pay-code-${c.key}-${invoiceId}.txt`}
+              href={`data:text/plain;charset=utf-8,${encodeURIComponent(`Jaunt pay code\nInvoice ${invoiceId} on ${c.label}\n${keys.code}\n\nKeep this private. It can redirect this payment and prove you made it.\n`)}`}
+            >
+              Download
+            </a>
+          </div>
+          <label className="check">
+            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Also keep it in this browser
+          </label>
+          <button className="btn primary" onClick={confirmSaved}>
+            I saved it. Continue
+          </button>
+        </section>
+      )}
+
+      {keys && saved && plan && !track.paid && !invoice.paid && (
+        <section className="card">
+          <h2>2. Pay from shielded ZEC</h2>
+          <dl className="rows">
+            <div>
+              <dt>Jaunt address</dt>
+              <dd className="mono">
+                <a href={`${c.explorer}/address/${plan.vault}`} target="_blank" rel="noreferrer">
+                  {plan.vault}
+                </a>
+              </dd>
+            </div>
+            <div>
+              <dt>It must receive</dt>
+              <dd>
+                {fmtAmount(plan.fundAmount, c.tokenDecimals)} {c.tokenSymbol} <span className="muted">(invoice plus a 0.02 tip at most for whoever executes it)</span>
+              </dd>
+            </div>
+          </dl>
+
+          {c.live ? (
+            <>
+              {!quote && (
+                <>
+                  <label className="field">
+                    <span>Refund address on Zcash</span>
+                    <input value={refundTo} onChange={(e) => setRefundTo(e.target.value)} placeholder="u1… from your wallet's receive screen" />
+                    <small>If the swap can't complete, NEAR Intents sends your ZEC back here. Use a fresh address from your own wallet.</small>
+                  </label>
+                  <button className="btn primary" disabled={busy === "quote" || !refundTo.trim()} onClick={getQuote}>
+                    {busy === "quote" ? "Getting a live quote…" : "Get a live quote"}
+                  </button>
+                  <p className="muted small">Using Zodl? Its CrossPay can pay a BNB Chain address directly: send exactly the amount above in USDT on BNB Chain to the Jaunt address.</p>
+                </>
+              )}
+              {quote && <QuoteCard q={quote} />}
+            </>
+          ) : (
+            <>
+              <p>On mainnet a NEAR Intents solver delivers USDT here when your ZEC arrives. On testnet, the simulator delivers the same amount of test USDT.</p>
+              <button className="btn primary" disabled={busy === "sim" || Boolean(sim)} onClick={simulate}>
+                {busy === "sim" ? "Simulating the swap…" : sim ? "Swap simulated" : "Simulate the ZEC swap"}
+              </button>
+              {sim?.hash && (
+                <p className="small">
+                  Test USDT delivered:{" "}
+                  <a href={`${c.explorer}/tx/${sim.hash}`} target="_blank" rel="noreferrer" className="mono">
+                    {short(sim.hash, 10)}
+                  </a>
+                </p>
+              )}
+            </>
+          )}
+        </section>
+      )}
+
+      {keys && saved && plan && (
+        <section className="card">
+          <h2>{track.paid || invoice.paid ? "Paid" : "3. Tracking"}</h2>
+          <ol className="track">
+            {c.live && <Step done={track.swap === "SUCCESS"} active={Boolean(quote)} label="ZEC swap through NEAR Intents" detail={track.swap ? swapLabel(track.swap) : quote ? "Waiting for your ZEC" : "Not started"} />}
+            <Step
+              done={(track.vaultBalance ?? 0n) >= plan.fundAmount || Boolean(track.closed)}
+              active
+              label="Jaunt address funded"
+              detail={track.vaultBalance !== undefined ? `${fmtAmount(track.vaultBalance, c.tokenDecimals)} of ${fmtAmount(plan.fundAmount, c.tokenDecimals)} ${c.tokenSymbol}` : "Checking…"}
+            />
+            <Step done={Boolean(track.paid)} active={Boolean(track.closed)} label="Invoice paid on chain" detail={track.paid ? "The merchant has been paid. Your wallet isn't linked to it." : registered === "yes" ? "An executor is watching this address" : "Anyone can execute once funded"} />
+          </ol>
+          {track.paid && (
+            <a className="btn primary" href={`/receipt/${c.key}/${invoiceId}`}>
+              Open my receipt
+            </a>
+          )}
+          <p className="muted small">
+            Need the money back before it executes? <a href={`/reclaim/${c.key}/${invoiceId}`}>Reclaim with your pay code</a>.
+          </p>
+        </section>
+      )}
+
+      {error && <p className="notice danger">{error}</p>}
+    </div>
+  );
+}
+
+function swapLabel(s: string): string {
+  return (
+    {
+      PENDING_DEPOSIT: "Waiting for your ZEC",
+      KNOWN_DEPOSIT_TX: "ZEC deposit seen",
+      INCOMPLETE_DEPOSIT: "Deposit too small. Send the rest or wait for a refund",
+      PROCESSING: "Swapping",
+      SUCCESS: "Delivered to the Jaunt address",
+      REFUNDED: "Refunded to your Zcash address",
+      FAILED: "Failed. Refund in progress",
+    }[s] ?? s
+  );
+}
+
+function Step({ done, active, label, detail }: { done: boolean; active: boolean; label: string; detail: string }) {
+  return (
+    <li className={done ? "done" : active ? "active" : ""}>
+      <span className="dot" aria-hidden />
+      <div>
+        <strong>{label}</strong>
+        <span className="muted">{detail}</span>
+      </div>
+    </li>
+  );
+}
+
+function QuoteCard({ q }: { q: Quote }) {
+  const zats = BigInt(q.quote.amountIn);
+  const uri = zip321Uri(q.quote.depositAddress, zats, "Jaunt payment");
+  const [svg, setSvg] = useState("");
+  useEffect(() => {
+    QRCode.toString(uri, { type: "svg", margin: 1, errorCorrectionLevel: "M" }).then(setSvg).catch(() => setSvg(""));
+  }, [uri]);
+  const left = Math.max(0, Math.floor((new Date(q.deadline).getTime() - Date.now()) / 1000));
+  return (
+    <div className="quote">
+      <div className="qr" aria-label="ZIP-321 payment QR" dangerouslySetInnerHTML={{ __html: svg }} />
+      <div className="stack">
+        <p>
+          Send exactly <strong className="mono">{q.quote.amountInFormatted} ZEC</strong> from your shielded wallet:
+        </p>
+        <p className="code mono">{q.quote.depositAddress}</p>
+        <div className="inline">
+          <button className="btn" onClick={() => navigator.clipboard?.writeText(q.quote.depositAddress)}>
+            Copy address
+          </button>
+          <button className="btn" onClick={() => navigator.clipboard?.writeText(q.quote.amountInFormatted)}>
+            Copy amount
+          </button>
+          <a className="btn" href={uri}>
+            Open in wallet
+          </a>
+        </div>
+        <p className="muted small">
+          Scan with Noir or any ZIP-321 wallet. About {fmtDuration(q.quote.timeEstimate ?? 460)} to arrive. Quote valid for {fmtDuration(left)}; after that, NEAR Intents refunds.
+          {q.quote.amountInUsd ? ` About $${Number(q.quote.amountInUsd).toFixed(2)} at today's price.` : ""}
+        </p>
+      </div>
+    </div>
+  );
+}
