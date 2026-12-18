@@ -23,9 +23,13 @@ export async function POST(req: Request) {
     invoice,
     keys: { reclaimKey: b.reclaimKey as Address, receiptKey: b.receiptKey as Address },
   });
-  const pc = publicClient(c);
-  const have = await pc.readContract({ address: c.token, abi: erc20Abi, functionName: "balanceOf", args: [plan.vault] });
-  if (have >= plan.fundAmount) return json({ vault: plan.vault, hash: null, note: "Vault already funded." });
-  const hash = await w.writeContract({ address: c.token, abi: erc20Abi, functionName: "mint", args: [plan.vault, plan.fundAmount - have] });
-  return json({ vault: plan.vault, hash, amount: plan.fundAmount - have });
+  try {
+    const pc = publicClient(c);
+    const have = await pc.readContract({ address: c.token, abi: erc20Abi, functionName: "balanceOf", args: [plan.vault] });
+    if (have >= plan.fundAmount) return json({ vault: plan.vault, hash: null, note: "Vault already funded." });
+    const hash = await w.writeContract({ address: c.token, abi: erc20Abi, functionName: "mint", args: [plan.vault, plan.fundAmount - have] });
+    return json({ vault: plan.vault, hash, amount: plan.fundAmount - have });
+  } catch (e) {
+    return bad(`Testnet transaction failed: ${(e as Error).message.split("\n")[0].slice(0, 160)}`, 502);
+  }
 }

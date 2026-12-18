@@ -325,7 +325,13 @@ export function PayFlow({ chainId, invoiceId, note }: { chainId: 56 | 97; invoic
               done={(track.vaultBalance ?? 0n) >= plan.fundAmount || Boolean(track.closed)}
               active
               label="Jaunt address funded"
-              detail={track.vaultBalance !== undefined ? `${fmtAmount(track.vaultBalance, c.tokenDecimals)} of ${fmtAmount(plan.fundAmount, c.tokenDecimals)} ${c.tokenSymbol}` : "Checking…"}
+              detail={
+                track.closed || track.paid || invoice.paid
+                  ? `Received ${fmtAmount(plan.fundAmount, c.tokenDecimals)} ${c.tokenSymbol} and paid it out`
+                  : track.vaultBalance !== undefined
+                    ? `${fmtAmount(track.vaultBalance, c.tokenDecimals)} of ${fmtAmount(plan.fundAmount, c.tokenDecimals)} ${c.tokenSymbol}`
+                    : "Checking…"
+              }
             />
             <Step done={Boolean(track.paid)} active={Boolean(track.closed)} label="Invoice paid on chain" detail={track.paid ? "The merchant has been paid. Your wallet isn't linked to it." : registered === "yes" ? "An executor is watching this address" : "Anyone can execute once funded"} />
           </ol>
@@ -334,9 +340,11 @@ export function PayFlow({ chainId, invoiceId, note }: { chainId: 56 | 97; invoic
               Open my receipt
             </a>
           )}
-          <p className="muted small">
-            Need the money back before it executes? <a href={`/reclaim/${c.key}/${invoiceId}`}>Reclaim with your pay code</a>.
-          </p>
+          {!(track.paid || invoice.paid) && (
+            <p className="muted small">
+              Need the money back before it executes? <a href={`/reclaim/${c.key}/${invoiceId}`}>Reclaim with your pay code</a>.
+            </p>
+          )}
         </section>
       )}
 

@@ -1,0 +1,102 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { keccak256, stringToHex } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { receiptFor, receiptProofInnerHash } from "@jaunt/sdk";
+import { CHAINS, isDeployed } from "@/lib/chains";
+import { readInvoice, type Invoice } from "@/lib/invoice";
+import { fmtAmount, fmtDate, short } from "@/lib/format";
+import { usePayCode } from "@/components/usePayCode";
+import { PayCodeInput } from "@/components/PayCodeInput";
+
+export function Receipt({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: string }) {
+  const c = CHAINS[chainId];
+  const { keys, error, enterCode, forget } = usePayCode(chainId, invoiceId);
+  const [invoice, setInvoice] = useState<Invoice>();
+  const [challenge, setChallenge] = useState("");
+  const [proof, setProof] = useState("");
+
+  useEffect(() => {
+    if (isDeployed(c)) readInvoice(c, c.book, BigInt(invoiceId)).then(setInvoice).catch(() => undefined);
+  }, [c, invoiceId]);
+
+  if (!isDeployed(c)) return <p className="notice danger">Jaunt isn't deployed on {c.label} yet.</p>;
+  if (!invoice) return <p className="muted">Reading the invoice…</p>;
+  if (!keys) return <PayCodeInput onCode={enterCode} error={error} />;
+
+  const mine = invoice.paid && invoice.receipt === receiptFor(invoice.id, keys.receiptKey);
+
+  async function prove() {
+    if (!keys || !isDeployed(c)) return;
+    const text = challenge.trim() || `receipt check ${new Date().toISOString().slice(0, 10)}`;
+    const ch = keccak256(stringToHex(text));
+    const sig = await privateKeyToAccount(keys.receiptPrivateKey).signMessage({ message: { raw: receiptProofInnerHash(BigInt(c.id), c.book, invoice!.id, ch) } });
+    setProof(`${window.location.origin}/verify/${c.key}/${invoiceId}?c=${encodeURIComponent(text)}&s=${sig}`);
+  }
+
+  return (
+    <div className="stack">
+      <section className="card">
+        <p className="eyebrow">Receipt · invoice #{invoiceId} on {c.label}</p>
+        {mine ? (
+          <>
+            <p className="amount">{fmtAmount(invoice.amount, c.tokenDecimals)} {c.tokenSymbol}</p>
+            <p>
+              <span className="tag ok">Paid with this pay code</span>
+            </p>
+            <dl className="rows">
+              <div>
+                <dt>Paid to</dt>
+                <dd className="mono">{short(invoice.payee)}</dd>
+              </div>
+              <div>
+                <dt>Receipt on chain</dt>
+                <dd className="mono">{short(invoice.receipt, 10)}</dd>
+              </div>
+              <div>
+                <dt>Was due by</dt>
+                <dd>{fmtDate(invoice.expiry)}</dd>
+              </div>
+            </dl>
+          </>
+        ) : invoice.paid ? (
+          <p className="notice danger">This invoice was paid, but not with this pay code.</p>
+        ) : (
+          <p className="notice">This invoice isn't paid yet.</p>
+        )}
+      </section>
+
+      {mine && (
+        <section className="card">
+          <h2>Prove you paid</h2>
+          <p>Sign a check phrase with your pay code. Anyone can verify the proof on chain. It shows that you hold the code that paid, and nothing about your wallet.</p>
+          <label className="field">
+            <span>Check phrase from the merchant</span>
+            <input value={challenge} onChange={(e) => setChallenge(e.target.value)} placeholder="order 118, Dec 18" />
+            <small>A fresh phrase from whoever asks stops an old proof being replayed.</small>
+          </label>
+          <button className="btn primary" onClick={prove}>
+            Make a proof link
+          </button>
+          {proof && (
+            <div className="stack">
+              <p className="code mono">{proof}</p>
+              <div className="inline">
+                <button className="btn" onClick={() => navigator.clipboard?.writeText(proof)}>
+                  Copy proof link
+                </button>
+                <a className="btn" href={proof}>
+                  Open it
+                </a>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+      <button className="btn ghost" onClick={forget}>
+        Forget the pay code on this device
+      </button>
+    </div>
+  );
+}
