@@ -1,0 +1,66 @@
+"""Walks the whole Jaunt payer flow in a headless browser against a local chain.
+
+Run it through scripts/e2e-local.sh, which starts the chain, contracts, executor and app.
+Needs: pip install playwright && python -m playwright install chromium (or set CHROME_PATH).
+"""
+import os, re, sys
+from playwright.sync_api import sync_playwright, expect
+
+BASE = os.environ.get("APP_URL", "http://localhost:3000")
+SHOTS = os.environ.get("SHOTS_DIR", "e2e-shots")
+os.makedirs(SHOTS, exist_ok=True)
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=os.environ.get("CHROME_PATH") or None)
+    ctx = b.new_context(viewport={"width": 1280, "height": 900})
+    ctx.grant_permissions(["clipboard-read", "clipboard-write"], origin=BASE)
+    pg = ctx.new_page()
+    errors = []
+    pg.on("console", lambda m: m.type == "error" and errors.append(m.text))
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+
+    pg.goto(f"{BASE}/app")
+    pg.get_by_label("Note for the payer").fill("Logo design, invoice 118")
+    pg.get_by_role("button", name="Create a demo invoice").click()
+    expect(pg.get_by_text(re.compile(r"Invoice #\d+ is live"))).to_be_visible(timeout=60000)
+    pg.screenshot(path=f"{SHOTS}/1-created.png", full_page=True)
+    pg.get_by_role("link", name="Open pay page").click()
+    expect(pg.get_by_text("matches the invoice")).to_be_visible(timeout=20000)
+    pg.get_by_role("button", name="Make my pay code").click()
+    code = pg.get_by_label("Your pay code").inner_text()
+    assert code.startswith("jaunt1-")
+    pg.screenshot(path=f"{SHOTS}/2-code.png", full_page=True)
+    pg.get_by_role("button", name="I saved it. Continue").click()
+    pg.screenshot(path=f"{SHOTS}/3-fund.png", full_page=True)
+    pg.get_by_role("button", name="Simulate the ZEC swap").click()
+    expect(pg.get_by_role("link", name="Open my receipt")).to_be_visible(timeout=90000)
+    pg.screenshot(path=f"{SHOTS}/4-paid.png", full_page=True)
+    url = pg.url
+    pg.get_by_role("link", name="Open my receipt").click()
+    expect(pg.get_by_text("Paid with this pay code")).to_be_visible(timeout=20000)
+    pg.get_by_label("Check phrase from the merchant").fill("order 118, Dec 18")
+    pg.get_by_role("button", name="Make a proof link").click()
+    pg.get_by_role("link", name="Open it").click()
+    expect(pg.get_by_text("Valid", exact=True)).to_be_visible(timeout=20000)
+    pg.screenshot(path=f"{SHOTS}/5-verified.png", full_page=True)
+    proof = pg.url
+    # Tampered phrase must fail.
+    pg.goto(proof.replace("Dec%2018", "Dec%2019"))
+    expect(pg.get_by_text("Not valid")).to_be_visible(timeout=20000)
+
+    # A different browser (no stored code) entering a wrong code sees it isn't theirs.
+    pg2 = b.new_context().new_page()
+    pg2.goto(url.replace("/pay/", "/receipt/").split("?")[0])
+    pg2.get_by_label("Your pay code").fill("jaunt1-" + "ab"*32)
+    pg2.get_by_role("button", name="Use pay code").click()
+    expect(pg2.get_by_text("paid, but not with this pay code")).to_be_visible(timeout=20000)
+
+    # Phone width check.
+    ph = b.new_context(viewport={"width": 375, "height": 800}, color_scheme="dark").new_page()
+    ph.goto(url)
+    ph.wait_for_timeout(3000)
+    ph.screenshot(path=f"{SHOTS}/6-phone-dark.png", full_page=True)
+    sw = ph.evaluate("document.documentElement.scrollWidth")
+    assert sw <= 375, f"phone page overflows: scrollWidth {sw}"
+    assert not errors, f"console errors: {errors}"
+    b.close()
+    print("e2e: invoice created, paid through the executor, receipt proven, tampering rejected")

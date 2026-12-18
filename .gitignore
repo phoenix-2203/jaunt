@@ -11,3 +11,5 @@ coverage/
 intents.json
 .next/
 *.tsbuildinfo
+contracts/ignition/deployments/local-*/
+.e2e/

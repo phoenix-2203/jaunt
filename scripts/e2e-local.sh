@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# One-command local check: a Hardhat chain posing as BNB testnet (97), the contracts, the executor,
+# the app, then a headless browser walking the payer flow. Uses Hardhat's public dev keys only.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+ROOT=$PWD
+LOGS=${LOGS:-$ROOT/.e2e}; mkdir -p "$LOGS"
+K0=0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80 # deployer
+K1=0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d # executor
+K2=0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a # simulator and demo merchant
+pids=()
+cleanup() { for p in "${pids[@]}"; do kill "$p" 2>/dev/null || true; done; }
+trap cleanup EXIT
+
+wait_for() { for _ in $(seq 1 60); do curl -sf "$1" >/dev/null 2>&1 && return 0; sleep 1; done; echo "timed out waiting for $1"; exit 1; }
+
+(cd contracts && npx hardhat node --chain-id 97 >"$LOGS/node.log" 2>&1) & pids+=($!)
+for _ in $(seq 1 60); do curl -sf -X POST -H 'content-type: application/json' --data '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}' http://127.0.0.1:8545 >/dev/null && break; sleep 1; done
+
+rm -rf contracts/ignition/deployments/local-e2e
+(cd contracts && echo y | BSC_TESTNET_RPC_URL=http://127.0.0.1:8545 DEPLOYER_PRIVATE_KEY=$K0 \
+  npx hardhat ignition deploy ignition/modules/JauntTestnet.ts --network bscTestnet --deployment-id local-e2e >"$LOGS/deploy.log" 2>&1)
+addr() { node -e "console.log(require('./contracts/ignition/deployments/local-e2e/deployed_addresses.json')['$1'])"; }
+FACTORY=$(addr 'Jaunt#JauntFactory'); BOOK=$(addr 'Jaunt#InvoiceBook'); TOKEN=$(addr 'JauntTestnet#TestUSD')
+echo "factory $FACTORY  book $BOOK  token $TOKEN"
+
+(cd executor && CHAIN_ID=97 RPC_URL=http://127.0.0.1:8545 EXECUTOR_PRIVATE_KEY=$K1 FACTORY_ADDRESS=$FACTORY PORT=8787 POLL_MS=2000 \
+  STORE_PATH="$LOGS/intents.json" node --experimental-strip-types src/server.ts >"$LOGS/executor.log" 2>&1) & pids+=($!)
+wait_for http://127.0.0.1:8787/health
+
+(cd app && NEXT_PUBLIC_BSC_TESTNET_RPC_URL=http://127.0.0.1:8545 NEXT_PUBLIC_BSC_TESTNET_FACTORY=$FACTORY NEXT_PUBLIC_BSC_TESTNET_BOOK=$BOOK \
+  NEXT_PUBLIC_BSC_TESTNET_TOKEN=$TOKEN NEXT_PUBLIC_BSC_TESTNET_EXECUTOR_URL=http://127.0.0.1:8787 SIMULATOR_PRIVATE_KEY=$K2 \
+  npx next dev -p 3100 >"$LOGS/app.log" 2>&1) & pids+=($!)
+wait_for http://127.0.0.1:3100/app
+
+APP_URL=http://localhost:3100 SHOTS_DIR="$LOGS/shots" python3 scripts/e2e_walk.py
