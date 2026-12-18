@@ -1,0 +1,31 @@
+import { isAddress, type Address } from "viem";
+import { CHAINS, isDeployed } from "@/lib/chains";
+import { erc20Abi, planInvoicePayment, publicClient, readInvoice, vaultCodeHash } from "@/lib/invoice";
+import { simulatorWallet } from "@/lib/simulator";
+import { bad, clientKey, json, limited } from "@/lib/server";
+
+/** Testnet stand-in for the swap landing: mints exactly the vault's funding amount in TestUSD. */
+export async function POST(req: Request) {
+  if (limited(`sim:${clientKey(req)}`, 6, 600_000)) return bad("Simulator limit reached. Try again in 10 minutes.", 429);
+  const c = CHAINS[97];
+  const w = simulatorWallet();
+  if (!isDeployed(c) || !w) return bad("The testnet simulator isn't configured.", 503);
+  const b = (await req.json().catch(() => null)) as Record<string, string> | null;
+  if (!b || !/^\d+$/.test(b.invoiceId ?? "")) return bad("invoiceId must be a number.");
+  if (!isAddress(b.reclaimKey ?? "") || !isAddress(b.receiptKey ?? "")) return bad("reclaimKey and receiptKey must be addresses.");
+  const invoice = await readInvoice(c, c.book, BigInt(b.invoiceId)).catch(() => null);
+  if (!invoice) return bad("No such invoice.", 404);
+  if (invoice.paid) return bad("This invoice is already paid.", 409);
+  const plan = planInvoicePayment({
+    factory: c.factory,
+    codeHash: await vaultCodeHash(c, c.factory),
+    book: c.book,
+    invoice,
+    keys: { reclaimKey: b.reclaimKey as Address, receiptKey: b.receiptKey as Address },
+  });
+  const pc = publicClient(c);
+  const have = await pc.readContract({ address: c.token, abi: erc20Abi, functionName: "balanceOf", args: [plan.vault] });
+  if (have >= plan.fundAmount) return json({ vault: plan.vault, hash: null, note: "Vault already funded." });
+  const hash = await w.writeContract({ address: c.token, abi: erc20Abi, functionName: "mint", args: [plan.vault, plan.fundAmount - have] });
+  return json({ vault: plan.vault, hash, amount: plan.fundAmount - have });
+}

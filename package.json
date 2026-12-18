@@ -5,7 +5,8 @@
   "workspaces": [
     "contracts",
     "sdk",
-    "executor"
+    "executor",
+    "app"
   ],
   "scripts": {
     "test": "npm run test --workspaces --if-present"

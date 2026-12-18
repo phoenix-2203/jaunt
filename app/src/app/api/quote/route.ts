@@ -1,0 +1,46 @@
+import { isAddress, type Address } from "viem";
+import { zecToBscQuoteBody } from "@jaunt/sdk";
+import { CHAINS, isDeployed } from "@/lib/chains";
+import { planInvoicePayment, readInvoice, vaultCodeHash } from "@/lib/invoice";
+import { bad, clientKey, json, limited, oneClick } from "@/lib/server";
+
+/**
+ * Builds a real 1Click EXACT_OUTPUT quote that pays the payer's Jaunt vault on BNB Smart Chain.
+ * The server recomputes the vault from the invoice and the payer's public key addresses,
+ * so a tampered client can't point the swap anywhere else.
+ */
+export async function POST(req: Request) {
+  if (limited(`quote:${clientKey(req)}`, 20, 60_000)) return bad("Too many quotes. Wait a minute.", 429);
+  const b = (await req.json().catch(() => null)) as Record<string, string> | null;
+  if (!b) return bad("Send JSON.");
+  const c = CHAINS[56];
+  if (!isDeployed(c)) return bad("Jaunt isn't deployed on BNB Smart Chain yet.", 503);
+  if (!/^\d+$/.test(b.invoiceId ?? "")) return bad("invoiceId must be a number.");
+  if (!isAddress(b.reclaimKey ?? "") || !isAddress(b.receiptKey ?? "")) return bad("reclaimKey and receiptKey must be addresses.");
+  const refundTo = String(b.refundTo ?? "").trim();
+  if (!/^(u1|t1|t3)[0-9a-zA-Z]{20,}$/.test(refundTo)) return bad("refundTo must be a Zcash address (u1… or t1…).");
+
+  const invoice = await readInvoice(c, c.book, BigInt(b.invoiceId)).catch(() => null);
+  if (!invoice) return bad("No such invoice.", 404);
+  if (invoice.paid) return bad("This invoice is already paid.", 409);
+  const now = BigInt(Math.floor(Date.now() / 1000));
+  if (invoice.expiry <= now + 900n) return bad("This invoice expires too soon to pay safely.", 409);
+  if (invoice.token.toLowerCase() !== c.token.toLowerCase()) return bad("This invoice isn't priced in BSC-USD.", 409);
+
+  const plan = planInvoicePayment({
+    factory: c.factory,
+    codeHash: await vaultCodeHash(c, c.factory),
+    book: c.book,
+    invoice,
+    keys: { reclaimKey: b.reclaimKey as Address, receiptKey: b.receiptKey as Address },
+  });
+  // 1Click refunds on Zcash if the swap can't complete before this time.
+  const deadline = new Date(Math.min(Date.now() + 2 * 3600_000, Number(invoice.expiry) * 1000 - 600_000));
+  try {
+    const q = await oneClick.quote(zecToBscQuoteBody({ vault: plan.vault, amountOut: plan.fundAmount, refundTo, deadline, dry: b.dry === "true" }));
+    if (q.quote.amountOut !== plan.fundAmount.toString()) return bad("1Click returned a different amount. Try again.", 502);
+    return json({ vault: plan.vault, action: plan.action, fundAmount: plan.fundAmount, quote: q.quote, deadline: deadline.toISOString() });
+  } catch (e) {
+    return bad(`Couldn't get a quote: ${(e as Error).message.slice(0, 200)}`, 502);
+  }
+}
