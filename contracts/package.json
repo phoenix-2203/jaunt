@@ -6,7 +6,7 @@
     "test": "hardhat test",
     "build": "hardhat build",
     "test:fork": "hardhat test solidity --build-profile production test/fork/BscMainnetFork.t.sol",
-    "deploy:testnet": "hardhat ignition deploy ignition/modules/Jaunt.ts --network bscTestnet --build-profile production --verify",
+    "deploy:testnet": "hardhat ignition deploy ignition/modules/JauntTestnet.ts --network bscTestnet --build-profile production --verify",
     "deploy:bsc": "hardhat ignition deploy ignition/modules/Jaunt.ts --network bsc --build-profile production --verify"
   },
   "license": "MIT",
