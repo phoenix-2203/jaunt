@@ -13,3 +13,4 @@ intents.json
 *.tsbuildinfo
 contracts/ignition/deployments/local-*/
 .e2e/
+.secrets/
