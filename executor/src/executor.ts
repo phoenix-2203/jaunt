@@ -34,6 +34,44 @@ export const jauntFactoryAbi = [
     ],
     outputs: [{ name: "tip", type: "uint256" }],
   },
+  {
+    type: "function",
+    name: "reclaim",
+    stateMutability: "nonpayable",
+    inputs: [
+      {
+        name: "a",
+        type: "tuple",
+        components: [
+          { name: "token", type: "address" },
+          { name: "amount", type: "uint256" },
+          { name: "maxTip", type: "uint256" },
+          { name: "target", type: "address" },
+          { name: "data", type: "bytes" },
+          { name: "ref", type: "bytes32" },
+          { name: "fallbackTo", type: "address" },
+          { name: "expiry", type: "uint64" },
+        ],
+      },
+      { name: "reclaimKey", type: "address" },
+      {
+        name: "next",
+        type: "tuple",
+        components: [
+          { name: "token", type: "address" },
+          { name: "amount", type: "uint256" },
+          { name: "maxTip", type: "uint256" },
+          { name: "target", type: "address" },
+          { name: "data", type: "bytes" },
+          { name: "ref", type: "bytes32" },
+          { name: "fallbackTo", type: "address" },
+          { name: "expiry", type: "uint64" },
+        ],
+      },
+      { name: "sig", type: "bytes" },
+    ],
+    outputs: [{ name: "tip", type: "uint256" }],
+  },
   { type: "function", name: "closed", stateMutability: "view", inputs: [{ name: "vault", type: "address" }], outputs: [{ type: "bool" }] },
   { type: "function", name: "vaultCodeHash", stateMutability: "view", inputs: [], outputs: [{ type: "bytes32" }] },
 ] as const;
@@ -187,5 +225,37 @@ export function createExecutor(cfg: ExecutorConfig) {
     return out;
   }
 
-  return { register, process, tick, vaultCodeHash };
+  /**
+   * Relays a payer's signed reclaim, so a payer with no BNB for gas can still get their money back.
+   * The relayer keeps the reclaim's own capped tip. Only sent if a simulation succeeds.
+   * `minTip` stops anyone draining the relayer's gas with zero-tip reclaims.
+   */
+  async function relayReclaim(action: Action, reclaimKey: Address, next: Action, sig: Hex, minTip = 0n): Promise<Hex> {
+    if (!isAddress(reclaimKey)) throw new Error("reclaimKey is not an address");
+    if (next.maxTip < minTip) throw new Error(`reclaim must allow a tip of at least ${minTip}`);
+    const account = cfg.walletClient.account;
+    if (!account) throw new Error("wallet client has no account");
+    const { request, result } = await cfg.publicClient.simulateContract({
+      account,
+      address: cfg.factory,
+      abi: jauntFactoryAbi,
+      functionName: "reclaim",
+      args: [action, reclaimKey, next, sig],
+    });
+    if (result < minTip) throw new Error("vault balance can't cover the relay tip");
+    const hash = await cfg.walletClient.writeContract(request);
+    const receipt = await cfg.publicClient.waitForTransactionReceipt({ hash });
+    if (receipt.status !== "success") throw new Error(`reclaim reverted in ${hash}`);
+    const vault = predictVault(cfg.factory, await vaultCodeHash(), action, reclaimKey);
+    const intent = await cfg.store.get(vault);
+    if (intent && intent.status === "waiting") {
+      intent.status = "closed";
+      intent.txHash = hash;
+      await cfg.store.put(intent);
+    }
+    log(`relayed reclaim for ${vault} in ${hash}`);
+    return hash;
+  }
+
+  return { register, process, tick, vaultCodeHash, relayReclaim };
 }

@@ -90,6 +90,21 @@ createServer(async (req, res) => {
       const intent = await executor.register(parseAction(b.action as Record<string, unknown>), reclaimKey, claimed);
       return void res.writeHead(200, { "content-type": "application/json" }).end(json(intent));
     }
+    if (req.method === "POST" && req.url === "/reclaim") {
+      const b = await body(req);
+      const reclaimKey = String(b.reclaimKey);
+      if (!isAddress(reclaimKey)) throw new Error("reclaimKey is not an address");
+      const sig = String(b.sig);
+      if (!/^0x[0-9a-fA-F]{130}$/.test(sig)) throw new Error("sig must be a 65-byte signature");
+      const hash = await executor.relayReclaim(
+        parseAction(b.action as Record<string, unknown>),
+        reclaimKey,
+        parseAction(b.next as Record<string, unknown>),
+        sig as Hex,
+        BigInt(process.env.MIN_RELAY_TIP ?? "10000000000000000"),
+      );
+      return void res.writeHead(200, { "content-type": "application/json" }).end(json({ hash }));
+    }
     const m = req.url?.match(/^\/intents\/(0x[0-9a-fA-F]{40})$/);
     if (req.method === "GET" && m) {
       const intent = await store.get(m[1] as Address);

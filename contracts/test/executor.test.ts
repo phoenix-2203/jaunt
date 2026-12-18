@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { network } from "hardhat";
 import { keccak256, toHex, parseUnits } from "viem";
 import { privateKeyToAccount, generatePrivateKey } from "viem/accounts";
-import { invoiceAction, predictVault, transferAction } from "@jaunt/sdk";
+import { hashAction, invoiceAction, predictVault, reclaimInnerHash, transferAction } from "@jaunt/sdk";
 import { createExecutor, MemoryStore, parseAction } from "@jaunt/executor";
 
 describe("executor", async () => {
@@ -72,5 +72,24 @@ describe("executor", async () => {
     assert.equal(parseAction(raw).amount, 10n);
     assert.throws(() => parseAction({ ...raw, token: "nope" }), /not an address/);
     assert.throws(() => parseAction({ token: usd.address, amount: "1", maxTip: "0", target: usd.address, data: "0x", ref: "0x12", fallbackTo: usd.address, expiry: "1" }), /32 bytes/);
+  });
+
+  it("relays a payer's signed reclaim and keeps only the capped tip", async () => {
+    const payer = privateKeyToAccount(generatePrivateKey());
+    const a = transferAction({ token: usd.address, to: merchant.account.address, amount: parseUnits("9", 18), maxTip: 0n, ref: keccak256(toHex("x")), expiry: now + 86_400n });
+    const vault = predictVault(factory.address, await factory.read.vaultCodeHash(), a, payer.address);
+    await usd.write.mint([vault, parseUnits("3", 18)]);
+    const refund = privateKeyToAccount(generatePrivateKey()).address;
+    const tip = parseUnits("0.02", 18);
+    const next = transferAction({ token: usd.address, to: refund, amount: parseUnits("3", 18) - tip, maxTip: tip, ref: keccak256(toHex("refund")), expiry: now + 86_400n });
+    const chainId = BigInt(await publicClient.getChainId());
+    const sig = await payer.signMessage({ message: { raw: reclaimInnerHash(chainId, factory.address, vault, 0n, hashAction(next)) } });
+
+    await assert.rejects(ex.relayReclaim(a, payer.address, next, sig, parseUnits("0.05", 18)), /tip of at least/);
+    const before = await usd.read.balanceOf([executorWallet.account.address]);
+    await ex.relayReclaim(a, payer.address, next, sig, parseUnits("0.01", 18));
+    assert.equal(await usd.read.balanceOf([refund]), parseUnits("3", 18) - tip);
+    assert.equal((await usd.read.balanceOf([executorWallet.account.address])) - before, tip);
+    await assert.rejects(ex.relayReclaim(a, payer.address, next, sig, 0n));
   });
 });
