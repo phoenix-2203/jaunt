@@ -1,0 +1,109 @@
+import type { Metadata } from "next";
+import { CHAINS, isDeployed } from "@/lib/chains";
+import { RUNS, TESTS } from "@/data/proof";
+import { short } from "@/lib/format";
+
+export const metadata: Metadata = { title: "Proof" };
+
+const REPO = "https://github.com/phoenix-2203/JAUNT";
+
+export default function ProofPage() {
+  const chains = [CHAINS[56], CHAINS[97]];
+  return (
+    <main className="page">
+      <h1>Proof</h1>
+      <p className="muted">Everything Jaunt claims, with a way to check it yourself.</p>
+
+      <div className="stack">
+        <section className="card">
+          <h2>Contracts</h2>
+          <dl className="rows">
+            {chains.map((c) =>
+              isDeployed(c) ? (
+                <div key={c.id}>
+                  <dt>{c.label}</dt>
+                  <dd className="mono">
+                    Factory <a href={`${c.explorer}/address/${c.factory}#code`}>{short(c.factory)}</a> · InvoiceBook <a href={`${c.explorer}/address/${c.book}#code`}>{short(c.book)}</a>
+                  </dd>
+                </div>
+              ) : (
+                <div key={c.id}>
+                  <dt>{c.label}</dt>
+                  <dd className="muted">Not deployed yet</dd>
+                </div>
+              ),
+            )}
+          </dl>
+          <p className="muted small">No owner, no admin, no upgrade path, no pause. The factory holds no pooled funds: each payment sits in its own address until it runs.</p>
+        </section>
+
+        <section className="card">
+          <h2>Real payments</h2>
+          {RUNS.length === 0 ? (
+            <p className="muted">The first mainnet payment from shielded ZEC will be listed here with every transaction hash.</p>
+          ) : (
+            <dl className="rows">
+              {RUNS.map((r) => {
+                const c = CHAINS[r.chainId];
+                return (
+                  <div key={r.executeTx}>
+                    <dt>
+                      {r.date}
+                      <br />
+                      <span className="muted small">{c.label}</span>
+                    </dt>
+                    <dd>
+                      {r.label} · invoice #{r.invoiceId}
+                      <br />
+                      <span className="mono small">
+                        {r.zecTx && <>ZEC {short(r.zecTx, 8)} · </>}
+                        {r.depositTx && (
+                          <>
+                            delivery <a href={`${c.explorer}/tx/${r.depositTx}`}>{short(r.depositTx, 8)}</a> ·{" "}
+                          </>
+                        )}
+                        execute <a href={`${c.explorer}/tx/${r.executeTx}`}>{short(r.executeTx, 8)}</a>
+                      </span>
+                      {r.note && <p className="muted small">{r.note}</p>}
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
+          )}
+        </section>
+
+        <section className="card">
+          <h2>Tests</h2>
+          <p>
+            {TESTS.solidity} Solidity tests (fuzzed {TESTS.fuzzRuns} runs each where they take inputs), {TESTS.node} tests against deployed contracts, {TESTS.sdk} SDK tests, and a fork test on real BSC-USD.
+          </p>
+          <p className="code mono">{TESTS.command}</p>
+          <p>The whole payer flow, in a headless browser on a local chain:</p>
+          <p className="code mono">{TESTS.e2e}</p>
+          <p className="small">
+            <a href={`${REPO}/actions`}>CI runs</a> · <a href={REPO}>Source</a>
+          </p>
+        </section>
+
+        <section className="card">
+          <h2>What's private, and what isn't</h2>
+          <dl className="rows">
+            <div>
+              <dt>Hidden</dt>
+              <dd>Which Zcash wallet paid. The ZEC comes from the shielded pool, and the BNB Chain side shows only a one-time Jaunt address, funded by NEAR Intents.</dd>
+            </div>
+            <div>
+              <dt>Public</dt>
+              <dd>The invoice: amount, merchant address, due date, and that it was paid. The merchant is meant to be paid in the open.</dd>
+            </div>
+            <div>
+              <dt>Linkable</dt>
+              <dd>Timing and amount. An invoice paid minutes after a ZEC swap of the same size can be matched by someone watching both. Jaunt doesn't hide that.</dd>
+            </div>
+          </dl>
+        </section>
+      </div>
+    </main>
+  );
+}
