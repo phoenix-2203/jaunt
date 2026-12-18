@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { network } from "hardhat";
-import { keccak256, toHex, parseUnits, type Address } from "viem";
+import { keccak256, toHex, parseUnits, parseEventLogs, type Address } from "viem";
 import { privateKeyToAccount, generatePrivateKey } from "viem/accounts";
 import {
   hashAction,
@@ -12,6 +12,10 @@ import {
   receiptProofInnerHash,
   invoiceAction,
   transferAction,
+  newPayKeys,
+  payKeysFromCode,
+  invoiceBookAbi,
+  jauntFactoryViewAbi,
 } from "@jaunt/sdk";
 
 describe("SDK parity with the deployed contracts", async () => {
@@ -89,5 +93,43 @@ describe("SDK parity with the deployed contracts", async () => {
     const sig = await key.signMessage({ message: { raw: reclaimInnerHash(chainId, factory.address, vault, 0n, hashAction(next)) } });
     await factory.write.reclaim([a, key.address, next, sig], { account: deployer.account });
     assert.equal(await usd.read.balanceOf([refund]), parseUnits("5", 18));
+  });
+
+  it("a pay code's two derived keys pay, prove and decode end to end", async () => {
+    const keys = payKeysFromCode(newPayKeys().code);
+    await book.write.create([usd.address, parseUnits("12", 18), merchant.account.address, now + 86_400n, keccak256(toHex("pc"))], {
+      account: merchant.account,
+    });
+    const id = (await book.read.count()) - 1n;
+    const a = invoiceAction({
+      book: book.address,
+      invoiceId: id,
+      token: usd.address,
+      amount: parseUnits("12", 18),
+      maxTip: parseUnits("0.02", 18),
+      receiptKey: keys.receiptKey,
+      fallbackTo: merchant.account.address,
+      expiry: now + 86_400n,
+    });
+    const vault = predictVault(factory.address, codeHash, a, keys.reclaimKey);
+    await usd.write.mint([vault, parseUnits("12.02", 18)]);
+    const hash = await factory.write.execute([a, keys.reclaimKey], { account: executor.account });
+    const receipt = await publicClient.waitForTransactionReceipt({ hash });
+
+    const [executed] = parseEventLogs({ abi: jauntFactoryViewAbi, eventName: "Executed", logs: receipt.logs });
+    assert.equal(executed.args.vault.toLowerCase(), vault.toLowerCase());
+    assert.equal(executed.args.tip, parseUnits("0.02", 18));
+    const [paid] = parseEventLogs({ abi: invoiceBookAbi, eventName: "InvoicePaid", logs: receipt.logs });
+    assert.equal(paid.args.id, id);
+    assert.equal(paid.args.receipt, receiptFor(id, keys.receiptKey));
+
+    const challenge = keccak256(toHex("merchant-asks"));
+    const signer = privateKeyToAccount(keys.receiptPrivateKey);
+    const good = await signer.signMessage({ message: { raw: receiptProofInnerHash(chainId, book.address, id, challenge) } });
+    assert.equal(await book.read.verifyReceipt([id, challenge, good]), true);
+    const wrong = await privateKeyToAccount(keys.reclaimPrivateKey).signMessage({
+      message: { raw: receiptProofInnerHash(chainId, book.address, id, challenge) },
+    });
+    assert.equal(await book.read.verifyReceipt([id, challenge, wrong]), false);
   });
 });
