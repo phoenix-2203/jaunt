@@ -35,3 +35,4 @@ wait_for http://127.0.0.1:8787/health
 wait_for http://127.0.0.1:3100/app
 
 APP_URL=http://localhost:3100 SHOTS_DIR="$LOGS/shots" python3 scripts/e2e_walk.py
+APP_URL=http://localhost:3100 python3 scripts/api_fuzz.py

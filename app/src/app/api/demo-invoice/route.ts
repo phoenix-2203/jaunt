@@ -11,7 +11,7 @@ export async function POST(req: Request) {
   const c = CHAINS[97];
   const w = simulatorWallet();
   if (!isDeployed(c) || !w) return bad("The testnet demo isn't configured.", 503);
-  const b = (await req.json().catch(() => ({}))) as { amount?: string; note?: string };
+  const b = ((await req.json().catch(() => null)) ?? {}) as { amount?: string; note?: string };
   const amount = Number(b.amount ?? "25");
   if (!Number.isFinite(amount) || amount < 1 || amount > 500) return bad("Amount must be between 1 and 500.");
   const note = String(b.note ?? "").slice(0, 140);
