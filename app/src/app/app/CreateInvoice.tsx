@@ -24,6 +24,9 @@ export function CreateInvoice() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [made, setMade] = useState<Made>();
+  // Checked after mount: the server can't see the browser's wallet, and rendering differently would break hydration.
+  const [walletFound, setWalletFound] = useState(false);
+  useEffect(() => setWalletFound(hasWallet()), []);
 
   const amountOk = /^\d+(\.\d{1,2})?$/.test(amount) && Number(amount) >= 1 && Number(amount) <= 100_000;
   const payeeAddr = (payee.trim() || account) as Address | undefined;
@@ -121,7 +124,7 @@ export function CreateInvoice() {
         </label>
 
         <div className="inline">
-          {!account && hasWallet() && (
+          {!account && walletFound && (
             <button className="btn" onClick={onConnect}>
               Connect wallet
             </button>

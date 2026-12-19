@@ -99,6 +99,36 @@ with sync_playwright() as p:
     assert balance(vault) == 0
     pg3.screenshot(path=f"{SHOTS}/7-reclaimed.png", full_page=True)
 
+    # Merchant flow with a browser wallet: an injected EIP-1193 provider backed by the local chain's
+    # unlocked account #4, which also has to be switched from another network first.
+    wallet_js = """
+    (() => {
+      const rpc = %s; let chain = '0x1';
+      const send = async (method, params) => {
+        const r = await fetch(rpc, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({jsonrpc: '2.0', id: 1, method, params})});
+        const j = await r.json(); if (j.error) throw j.error; return j.result;
+      };
+      window.ethereum = { request: async ({method, params}) => {
+        if (method === 'eth_requestAccounts' || method === 'eth_accounts') return [(await send('eth_accounts', []))[4]];
+        if (method === 'eth_chainId') return chain;
+        if (method === 'wallet_switchEthereumChain') { chain = params[0].chainId; return null; }
+        return send(method, params);
+      }};
+    })();
+    """ % _json.dumps(rpc)
+    wctx = b.new_context()
+    wctx.add_init_script(wallet_js)
+    pw = wctx.new_page()
+    pw.on("pageerror", lambda e: errors.append(str(e)))
+    pw.goto(f"{BASE}/app")
+    pw.get_by_role("button", name="Connect wallet").click()
+    expect(pw.get_by_text("Connected 0x")).to_be_visible(timeout=20000)
+    pw.get_by_label("Amount (tUSDT)").fill("12.50")
+    pw.get_by_role("button", name="Create invoice").click()
+    expect(pw.get_by_text(re.compile(r"Invoice #\d+ is live"))).to_be_visible(timeout=60000)
+    pw.get_by_role("link", name="Open pay page").click()
+    expect(pw.get_by_text("12.50 tUSDT")).to_be_visible(timeout=20000)
+
     # Phone width check.
     ph = b.new_context(viewport={"width": 375, "height": 800}, color_scheme="dark").new_page()
     ph.goto(url)
@@ -108,4 +138,4 @@ with sync_playwright() as p:
     assert sw <= 375, f"phone page overflows: scrollWidth {sw}"
     assert not errors, f"console errors: {errors}"
     b.close()
-    print("e2e: invoice created, paid through the executor, receipt proven, tampering rejected, reclaim relayed")
+    print("e2e: invoice created, paid through the executor, receipt proven, tampering rejected, reclaim relayed, wallet invoice created")
