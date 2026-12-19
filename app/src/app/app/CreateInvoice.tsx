@@ -8,6 +8,7 @@ import { CHAINS, isDeployed, type JauntChain } from "@/lib/chains";
 import { memoHash, publicClient } from "@/lib/invoice";
 import { connect, hasWallet } from "@/lib/wallet";
 import { short } from "@/lib/format";
+import { MyInvoices, saveInvoice } from "./MyInvoices";
 
 type Made = { chain: JauntChain; id: bigint; hash: string; note: string };
 
@@ -62,6 +63,7 @@ export function CreateInvoice() {
       const [ev] = parseEventLogs({ abi: invoiceBookAbi, eventName: "InvoiceCreated", logs: receipt.logs });
       if (!ev) throw new Error("The transaction didn't create an invoice.");
       setMade({ chain: c, id: ev.args.id, hash, note: note.trim() });
+      saveInvoice({ chainId: c.id, id: ev.args.id.toString(), note: note.trim(), createdAt: Date.now() });
     } catch (e) {
       setError((e as Error).message.split("\n")[0]);
     } finally {
@@ -77,6 +79,7 @@ export function CreateInvoice() {
       const b = await r.json();
       if (!r.ok) throw new Error(b.error ?? "Couldn't create the demo invoice.");
       setMade({ chain: testnet, id: BigInt(b.id), hash: b.hash, note: note.trim() });
+      saveInvoice({ chainId: 97, id: String(b.id), note: note.trim(), createdAt: Date.now() });
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -147,6 +150,7 @@ export function CreateInvoice() {
         </section>
       )}
       {error && <p className="notice danger">{error}</p>}
+      <MyInvoices />
     </div>
   );
 }

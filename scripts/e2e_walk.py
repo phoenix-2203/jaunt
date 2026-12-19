@@ -40,6 +40,12 @@ with sync_playwright() as p:
     expect(pg.get_by_role("link", name="Open my receipt")).to_be_visible(timeout=90000)
     pg.screenshot(path=f"{SHOTS}/4-paid.png", full_page=True)
     url = pg.url
+    # The merchant's list on /app shows the invoice as paid.
+    pm = ctx.new_page()
+    pm.goto(f"{BASE}/app")
+    expect(pm.get_by_role("heading", name="Your invoices")).to_be_visible(timeout=20000)
+    expect(pm.locator(".tag.ok", has_text="Paid").first).to_be_visible(timeout=20000)
+    pm.close()
     pg.get_by_role("link", name="Open my receipt").click()
     expect(pg.get_by_text("Paid with this pay code")).to_be_visible(timeout=20000)
     pg.get_by_label("Check phrase from the merchant").fill("order 118, Dec 18")

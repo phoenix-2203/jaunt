@@ -99,7 +99,14 @@ export default function ProofPage() {
             </div>
             <div>
               <dt>Linkable</dt>
-              <dd>Timing and amount. An invoice paid minutes after a ZEC swap of the same size can be matched by someone watching both. Jaunt doesn't hide that.</dd>
+              <dd>
+                The swap itself. NEAR Intents' deposit address on Zcash is transparent, so the ZEC amount and time are public, and anyone can ask 1Click which Jaunt address that
+                deposit paid. Timing and amount can also be matched by eye. What stays hidden is the shielded wallet the ZEC came from.
+              </dd>
+            </div>
+            <div>
+              <dt>Who sees more</dt>
+              <dd>NEAR Intents sees the swap and your refund address. Jaunt's server sees your IP when you load the page, like any website. Neither learns your wallet's balance or history.</dd>
             </div>
           </dl>
         </section>
