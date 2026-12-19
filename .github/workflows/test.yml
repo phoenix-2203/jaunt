@@ -23,3 +23,16 @@ jobs:
         run: |
           npm run typecheck --workspace app
           npm run build --workspace app
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - name: Browser walk, accessibility and API fuzz on a local chain
+        run: ./scripts/e2e-local.sh

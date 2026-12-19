@@ -76,11 +76,18 @@ export default function ProofPage() {
         <section className="card">
           <h2>Tests</h2>
           <p>
-            {TESTS.solidity} Solidity tests (fuzzed {TESTS.fuzzRuns} runs each where they take inputs), {TESTS.node} tests against deployed contracts, {TESTS.sdk} SDK tests, and a fork test on real BSC-USD.
+            {TESTS.solidity} Solidity tests, including {TESTS.invariants} invariants fuzzed over {TESTS.fuzzRuns} random sequences of payments, reclaims and sweeps (money is
+            never created or lost, never pooled, and no invoice is paid twice). {TESTS.node} tests run the SDK and the executor against deployed contracts, {TESTS.sdk} more test
+            the SDK alone, and a fork test runs on real BSC-USD.
           </p>
           <p className="code mono">{TESTS.command}</p>
-          <p>The whole payer flow, in a headless browser on a local chain:</p>
+          <p>
+            The whole flow in a headless browser on a local chain: create, pay, execute, prove a receipt, reject a forged proof, reclaim with no BNB, create with a wallet,
+            then {TESTS.axeChecks} accessibility checks and malformed input against every endpoint:
+          </p>
           <p className="code mono">{TESTS.e2e}</p>
+          <p>A mainnet rehearsal with live NEAR Intents quotes and a stand-in Noir wallet (no money moves):</p>
+          <p className="code mono">{TESTS.rehearsal}</p>
           <p className="small">
             <a href={`${REPO}/actions`}>CI runs</a> · <a href={REPO}>Source</a>
           </p>

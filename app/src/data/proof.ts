@@ -16,10 +16,13 @@ export type ProofRun = {
 export const RUNS: ProofRun[] = [];
 
 export const TESTS = {
-  solidity: 40,
-  node: 9,
+  solidity: 48,
+  invariants: 5,
+  node: 13,
   sdk: 9,
   fuzzRuns: 512,
+  axeChecks: 870,
   command: "npm test --workspace contracts && npm test --workspace sdk",
   e2e: "./scripts/e2e-local.sh",
+  rehearsal: "./scripts/e2e-rehearsal.sh",
 };
