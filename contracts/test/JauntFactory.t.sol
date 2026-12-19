@@ -9,6 +9,7 @@ import {JauntVault} from "../contracts/JauntVault.sol";
 import {InvoiceBook} from "../contracts/InvoiceBook.sol";
 import {MockERC20} from "./mocks/MockERC20.sol";
 import {NoReturnToken} from "./mocks/NoReturnToken.sol";
+import {FalseToken} from "./mocks/FalseToken.sol";
 import {StingyTarget, RecordingTarget, ReentrantTarget} from "./mocks/Targets.sol";
 
 contract JauntFactoryTest is Test {
@@ -438,5 +439,32 @@ contract JauntFactoryTest is Test {
         usd.mint(vault, amount);
         factory.execute(a, key);
         assertEq(usd.allowance(vault, address(target)), 0);
+    }
+
+    // ------------------------------------------------ paths found uncovered in review
+
+    function test_reclaimWithExpiredNextReverts() public {
+        JauntFactory.Action memory a = _transferAction(merchant, 5e18, "x");
+        address vault = factory.predict(a, key);
+        usd.mint(vault, 5e18);
+        JauntFactory.Action memory next = _transferAction(stranger, 5e18, "r");
+        next.expiry = uint64(block.timestamp - 1);
+        bytes memory sig = _sign(vault, 0, next, keyPk);
+        vm.expectRevert(abi.encodeWithSelector(JauntFactory.Expired.selector, next.expiry));
+        factory.reclaim(a, key, next, sig);
+        assertEq(usd.balanceOf(vault), 5e18);
+    }
+
+    function test_tokenReturningFalseReverts() public {
+        FalseToken f = new FalseToken();
+        JauntFactory.Action memory a = _transferAction(merchant, 5e18, "f");
+        a.token = address(f);
+        a.target = address(f);
+        address vault = factory.predict(a, key);
+        f.mint(vault, 5e18);
+        vm.expectRevert(JauntFactory.TokenOpFailed.selector);
+        factory.execute(a, key);
+        assertEq(f.balanceOf(vault), 5e18);
+        assertFalse(factory.closed(vault));
     }
 }

@@ -135,4 +135,9 @@ contract InvoiceBookTest is Test {
         bytes32 challenge = keccak256("prove-it");
         assertFalse(book.verifyReceipt(id, challenge, _prove(id, challenge, receiptPk)));
     }
+
+    function test_readingUnknownInvoiceReverts() public {
+        vm.expectRevert(abi.encodeWithSelector(InvoiceBook.UnknownInvoice.selector, 999));
+        book.invoice(999);
+    }
 }
