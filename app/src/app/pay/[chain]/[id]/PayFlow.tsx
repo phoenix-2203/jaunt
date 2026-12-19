@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Address, Hex } from "viem";
 import QRCode from "qrcode";
+import { getNoirWallet } from "@noir-wallet/sdk";
 import { jauntFactoryViewAbi, newPayKeys, payKeysFromCode, zip321Uri, type PayKeys, type OneClickQuote } from "@jaunt/sdk";
 import { CHAINS, isDeployed } from "@/lib/chains";
 import { erc20Abi, memoHash, planInvoicePayment, publicClient, readInvoice, vaultCodeHash, type Invoice, type PayPlan } from "@/lib/invoice";
@@ -35,6 +36,19 @@ export function PayFlow({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
   const [sim, setSim] = useState<{ hash: string | null }>();
   const [track, setTrack] = useState<Track>({});
   const [registered, setRegistered] = useState<"no" | "yes" | "skipped">("no");
+  const [noirFound, setNoirFound] = useState(false);
+  const [noirTx, setNoirTx] = useState("");
+  useEffect(() => {
+    // The extension injects itself after load; check a few times.
+    let n = 0;
+    const t = setInterval(() => {
+      if (getNoirWallet()) {
+        setNoirFound(true);
+        clearInterval(t);
+      } else if (++n > 10) clearInterval(t);
+    }, 300);
+    return () => clearInterval(t);
+  }, []);
 
   // Load the invoice and the factory's vault code hash.
   useEffect(() => {
@@ -111,24 +125,53 @@ export function PayFlow({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
       .catch(() => setRegistered("skipped"));
   }, [plan, keys, saved, registered, c.executorUrl, chainId]);
 
+  async function fetchQuote(refund: string): Promise<Quote> {
+    if (!keys || !plan) throw new Error("No pay code yet.");
+    const r = await fetch("/api/quote", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ invoiceId, reclaimKey: keys.reclaimKey, receiptKey: keys.receiptKey, refundTo: refund.trim() }),
+    });
+    const b = await r.json();
+    if (!r.ok) throw new Error(b.error ?? "Quote failed.");
+    // Never trust the server's vault: it must equal the one computed here from the pay code.
+    if (String(b.vault).toLowerCase() !== plan.vault.toLowerCase()) throw new Error("The quote points at a different address. Not showing it.");
+    if (b.fundAmount !== plan.fundAmount.toString()) throw new Error("The quote is for a different amount. Not showing it.");
+    return b as Quote;
+  }
+
   async function getQuote() {
-    if (!keys || !plan) return;
     setBusy("quote");
     setError("");
     try {
-      const r = await fetch("/api/quote", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ invoiceId, reclaimKey: keys.reclaimKey, receiptKey: keys.receiptKey, refundTo: refundTo.trim() }),
-      });
-      const b = await r.json();
-      if (!r.ok) throw new Error(b.error ?? "Quote failed.");
-      // Never trust the server's vault: it must equal the one computed here from the pay code.
-      if (String(b.vault).toLowerCase() !== plan.vault.toLowerCase()) throw new Error("The quote points at a different address. Not showing it.");
-      if (b.fundAmount !== plan.fundAmount.toString()) throw new Error("The quote is for a different amount. Not showing it.");
-      setQuote(b);
+      setQuote(await fetchQuote(refundTo));
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  /** One click: Noir connects, refunds go to the payer's own shielded address, Noir sends the exact ZEC. */
+  async function payWithNoir() {
+    const noir = getNoirWallet();
+    if (!noir) return setError("Noir Wallet isn't available in this browser.");
+    setBusy("noir");
+    setError("");
+    try {
+      const conn = await noir.zcash.connect();
+      if (!conn.shielded) throw new Error("Noir didn't share a shielded address.");
+      const q = quote ?? (await fetchQuote(conn.shielded));
+      setQuote(q);
+      const txid = await noir.zcash.sendTransaction({ to: q.quote.depositAddress, amount: q.quote.amountInFormatted, fundingSource: "shielded" });
+      setNoirTx(txid);
+      void fetch("/api/deposit", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ depositAddress: q.quote.depositAddress, txHash: txid }),
+      }).catch(() => undefined);
+    } catch (e) {
+      setError((e as Error).message.split("\n")[0] || "Noir didn't send the payment.");
     } finally {
       setBusy("");
     }
@@ -306,8 +349,22 @@ export function PayFlow({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
 
           {c.live ? (
             <>
-              {!quote && (
+              {noirFound && !noirTx && (
+                <div className="stack">
+                  <button className="btn primary" disabled={Boolean(busy)} onClick={payWithNoir}>
+                    {busy === "noir" ? "Waiting for Noir…" : "Pay with Noir"}
+                  </button>
+                  <p className="muted small">Noir sends exactly the quoted ZEC from your shielded balance after you approve it. Refunds, if any, go back to your Noir shielded address.</p>
+                </div>
+              )}
+              {noirTx && (
+                <p className="notice">
+                  Sent from Noir. Zcash transaction <span className="mono">{short(noirTx, 10)}</span>. The tracker below updates as it lands.
+                </p>
+              )}
+              {!quote && !noirTx && (
                 <>
+                  {noirFound && <p className="muted small">Or pay from another Zcash wallet:</p>}
                   <label className="field">
                     <span>Refund address on Zcash</span>
                     <input value={refundTo} onChange={(e) => setRefundTo(e.target.value)} placeholder="u1… from your wallet's receive screen" />
@@ -319,7 +376,7 @@ export function PayFlow({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
                   <p className="muted small">Using Zodl? Its CrossPay can pay a BNB Chain address directly: send exactly the amount above in USDT on BNB Chain to the Jaunt address.</p>
                 </>
               )}
-              {quote && <QuoteCard q={quote} />}
+              {quote && !noirTx && <QuoteCard q={quote} />}
             </>
           ) : (
             <>
@@ -344,7 +401,22 @@ export function PayFlow({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
         <section className="card">
           <h2>{track.paid || invoice.paid ? "Paid" : "3. Tracking"}</h2>
           <ol className="track">
-            {c.live && <Step done={track.swap === "SUCCESS"} active={Boolean(quote)} label="ZEC swap through NEAR Intents" detail={track.swap ? swapLabel(track.swap) : quote ? "Waiting for your ZEC" : "Not started"} />}
+            {c.live && (
+              <Step
+                done={track.swap === "SUCCESS"}
+                active={Boolean(quote)}
+                label="ZEC swap through NEAR Intents"
+                detail={
+                  track.swap && !(noirTx && track.swap === "PENDING_DEPOSIT")
+                    ? swapLabel(track.swap)
+                    : noirTx
+                      ? "Sent from Noir, waiting for Zcash confirmations"
+                      : quote
+                        ? "Waiting for your ZEC"
+                        : "Not started"
+                }
+              />
+            )}
             <Step
               done={(track.vaultBalance ?? 0n) >= plan.fundAmount || Boolean(track.closed)}
               active
