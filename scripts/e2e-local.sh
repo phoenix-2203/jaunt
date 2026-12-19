@@ -24,7 +24,7 @@ addr() { node -e "console.log(require('./contracts/ignition/deployments/local-e2
 FACTORY=$(addr 'Jaunt#JauntFactory'); BOOK=$(addr 'Jaunt#InvoiceBook'); TOKEN=$(addr 'JauntTestnet#TestUSD')
 echo "factory $FACTORY  book $BOOK  token $TOKEN"
 
-(cd executor && CHAIN_ID=97 RPC_URL=http://127.0.0.1:8545 EXECUTOR_PRIVATE_KEY=$K1 FACTORY_ADDRESS=$FACTORY PORT=8787 POLL_MS=2000 \
+(cd executor && INVOICE_BOOK=$BOOK CHAIN_ID=97 RPC_URL=http://127.0.0.1:8545 EXECUTOR_PRIVATE_KEY=$K1 FACTORY_ADDRESS=$FACTORY PORT=8787 POLL_MS=2000 \
   STORE_PATH="$LOGS/intents.json" node --experimental-strip-types src/server.ts >"$LOGS/executor.log" 2>&1) & pids+=($!)
 wait_for http://127.0.0.1:8787/health
 

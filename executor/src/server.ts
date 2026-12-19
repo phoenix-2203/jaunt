@@ -67,11 +67,27 @@ const transport = http(env("RPC_URL"));
 const account = privateKeyToAccount(env("EXECUTOR_PRIVATE_KEY") as Hex);
 const factory = env("FACTORY_ADDRESS") as Address;
 const store = new FileStore(process.env.STORE_PATH ?? "intents.json");
+const invoiceBook = process.env.INVOICE_BOOK && isAddress(process.env.INVOICE_BOOK) ? (process.env.INVOICE_BOOK as Address) : undefined;
+if (!invoiceBook && process.env.ALLOW_ANY_ACTION !== "true") throw new Error("set INVOICE_BOOK (or ALLOW_ANY_ACTION=true to run any action)");
+
+/** Per-IP limit so one visitor can't flood registrations or relays. */
+const hits = new Map<string, number[]>();
+function limited(req: IncomingMessage, max: number, windowMs: number): boolean {
+  const ip = String(req.headers["x-forwarded-for"] ?? req.socket.remoteAddress ?? "?").split(",")[0].trim();
+  const now = Date.now();
+  const list = (hits.get(ip) ?? []).filter((t) => now - t < windowMs);
+  list.push(now);
+  hits.set(ip, list);
+  if (hits.size > 50_000) hits.clear();
+  return list.length > max;
+}
 const executor = createExecutor({
   publicClient: createPublicClient({ chain, transport }),
   walletClient: createWalletClient({ chain, transport, account }),
   factory,
   store,
+  invoiceBook,
+  maxWaiting: Number(process.env.MAX_WAITING ?? 5000),
   log: (m) => console.log(new Date().toISOString(), m),
 });
 
@@ -82,6 +98,9 @@ createServer(async (req, res) => {
   res.setHeader("access-control-allow-headers", "content-type");
   if (req.method === "OPTIONS") return void res.writeHead(204).end();
   try {
+    if (req.method === "POST" && limited(req, 30, 600_000)) {
+      return void res.writeHead(429, { "content-type": "application/json" }).end(json({ error: "too many requests" }));
+    }
     if (req.method === "POST" && req.url === "/intents") {
       const b = await body(req);
       const reclaimKey = String(b.reclaimKey);

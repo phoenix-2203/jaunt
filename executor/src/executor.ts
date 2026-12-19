@@ -1,4 +1,5 @@
 import {
+  decodeFunctionData,
   erc20Abi,
   isAddress,
   isAddressEqual,
@@ -7,7 +8,7 @@ import {
   type PublicClient,
   type WalletClient,
 } from "viem";
-import { hashAction, predictVault, type Action } from "@jaunt/sdk";
+import { hashAction, invoiceBookAbi, predictVault, type Action } from "@jaunt/sdk";
 
 /** Minimal ABI for the factory calls the executor makes. */
 export const jauntFactoryAbi = [
@@ -74,6 +75,29 @@ export const jauntFactoryAbi = [
   },
   { type: "function", name: "closed", stateMutability: "view", inputs: [{ name: "vault", type: "address" }], outputs: [{ type: "bool" }] },
   { type: "function", name: "vaultCodeHash", stateMutability: "view", inputs: [], outputs: [{ type: "bytes32" }] },
+  {
+    type: "function",
+    name: "fallbackToPayee",
+    stateMutability: "nonpayable",
+    inputs: [
+      {
+        name: "a",
+        type: "tuple",
+        components: [
+          { name: "token", type: "address" },
+          { name: "amount", type: "uint256" },
+          { name: "maxTip", type: "uint256" },
+          { name: "target", type: "address" },
+          { name: "data", type: "bytes" },
+          { name: "ref", type: "bytes32" },
+          { name: "fallbackTo", type: "address" },
+          { name: "expiry", type: "uint64" },
+        ],
+      },
+      { name: "reclaimKey", type: "address" },
+    ],
+    outputs: [{ name: "amount", type: "uint256" }],
+  },
 ] as const;
 
 export type Intent = {
@@ -82,9 +106,16 @@ export type Intent = {
   vault: Address;
   actionHash: Hex;
   createdAt: number;
-  status: "waiting" | "executed" | "closed" | "expired" | "failed";
+  /**
+   * waiting: not yet funded or not yet run. executed: paid. closed: reclaimed or run by someone else.
+   * failed: can never run (e.g. the invoice was paid another way); the payer should reclaim.
+   * expired: past expiry with nothing to sweep. swept: past expiry, balance sent to the fallback address.
+   */
+  status: "waiting" | "executed" | "closed" | "expired" | "failed" | "swept";
   txHash?: Hex;
   lastError?: string;
+  /** ms timestamp of the last failed attempt, for backoff. */
+  lastTriedAt?: number;
 };
 
 export interface IntentStore {
@@ -142,17 +173,84 @@ export type ExecutorConfig = {
   walletClient: WalletClient;
   factory: Address;
   store: IntentStore;
+  /**
+   * If set, only actions that pay an unpaid invoice in this InvoiceBook, for its exact amount, token,
+   * payee and no later than its due date, are accepted. Stops strangers spending the executor's gas.
+   */
+  invoiceBook?: Address;
+  /** Most intents kept in "waiting" at once. Default 5,000. */
+  maxWaiting?: number;
+  /** After expiry, send a funded vault's balance to its fallback address. Default true. */
+  sweepExpired?: boolean;
+  /** Wait this long before retrying an action that failed for an unknown reason. Default 60 s. */
+  retryMs?: number;
   /** Optional logger. */
   log?: (msg: string) => void;
 };
 
+/** Reverts that mean the committed action can never succeed. */
+const PERMANENT = /AlreadyPaid|InvoiceExpired|UnknownInvoice|AlreadyClosed|Expired\(/;
+
 export function createExecutor(cfg: ExecutorConfig) {
   const log = cfg.log ?? (() => {});
+  const maxWaiting = cfg.maxWaiting ?? 5_000;
+  const sweepExpired = cfg.sweepExpired ?? true;
+  const retryMs = cfg.retryMs ?? 60_000;
   let codeHash: Hex | undefined;
+
+  // Every transaction goes through one queue, so overlapping ticks and relays never race
+  // on the same vault or on the executor's nonce.
+  let queue: Promise<unknown> = Promise.resolve();
+  function serial<T>(fn: () => Promise<T>): Promise<T> {
+    const run = queue.then(fn, fn);
+    queue = run.catch(() => undefined);
+    return run;
+  }
 
   async function vaultCodeHash(): Promise<Hex> {
     codeHash ??= await cfg.publicClient.readContract({ address: cfg.factory, abi: jauntFactoryAbi, functionName: "vaultCodeHash" });
     return codeHash;
+  }
+
+  function account() {
+    const a = cfg.walletClient.account;
+    if (!a) throw new Error("wallet client has no account");
+    return a;
+  }
+
+  async function checkInvoiceAction(action: Action): Promise<void> {
+    if (!cfg.invoiceBook) return;
+    if (!isAddressEqual(action.target, cfg.invoiceBook)) throw new Error("this executor only runs invoice payments");
+    let id: bigint;
+    try {
+      const d = decodeFunctionData({ abi: invoiceBookAbi, data: action.data });
+      if (d.functionName !== "pay") throw new Error();
+      id = d.args[0] as bigint;
+      if ((d.args[1] as Hex) !== action.ref) throw new Error();
+    } catch {
+      throw new Error("action is not InvoiceBook.pay with its receipt as ref");
+    }
+    const inv = await cfg.publicClient
+      .readContract({ address: cfg.invoiceBook, abi: invoiceBookAbi, functionName: "invoice", args: [id] })
+      .catch(() => undefined);
+    if (!inv) throw new Error("no such invoice");
+    if (inv.paid) throw new Error("invoice already paid");
+    if (inv.amount !== action.amount || !isAddressEqual(inv.token, action.token)) throw new Error("action doesn't match the invoice amount or token");
+    if (!isAddressEqual(inv.payee, action.fallbackTo)) throw new Error("fallback must be the invoice payee");
+    if (action.expiry > inv.expiry) throw new Error("action outlives the invoice");
+  }
+
+  async function invoiceUnpayable(action: Action, nowSec: bigint): Promise<string | undefined> {
+    try {
+      const d = decodeFunctionData({ abi: invoiceBookAbi, data: action.data });
+      if (d.functionName !== "pay") return undefined;
+      const inv = await cfg.publicClient.readContract({ address: cfg.invoiceBook!, abi: invoiceBookAbi, functionName: "invoice", args: [d.args[0] as bigint] });
+      if (inv.paid) return "invoice already paid; the payer should reclaim";
+      if (nowSec > inv.expiry) return "invoice past due; the payer should reclaim";
+    } catch {
+      /* unknown shape: let the simulation decide */
+    }
+    return undefined;
   }
 
   /** Registers an intent after checking the claimed vault matches the factory's CREATE2 address. */
@@ -163,66 +261,99 @@ export function createExecutor(cfg: ExecutorConfig) {
     if (claimedVault && !isAddressEqual(vault, claimedVault)) throw new Error("vault does not match action and key");
     const existing = await cfg.store.get(vault);
     if (existing) return existing;
-    const intent: Intent = {
-      action,
-      reclaimKey,
-      vault,
-      actionHash: hashAction(action),
-      createdAt: Date.now(),
-      status: "waiting",
-    };
+    await checkInvoiceAction(action);
+    const waiting = (await cfg.store.all()).filter((i) => i.status === "waiting").length;
+    if (waiting >= maxWaiting) throw new Error("executor is full; try again later");
+    const intent: Intent = { action, reclaimKey, vault, actionHash: hashAction(action), createdAt: Date.now(), status: "waiting" };
     await cfg.store.put(intent);
     log(`registered ${vault}`);
     return intent;
   }
 
-  /** Checks one intent; executes it if funded. Returns the updated intent. */
+  async function send(functionName: "execute" | "fallbackToPayee", intent: Intent): Promise<Hex> {
+    const { request } = await cfg.publicClient.simulateContract({
+      account: account(),
+      address: cfg.factory,
+      abi: jauntFactoryAbi,
+      functionName,
+      args: [intent.action, intent.reclaimKey],
+    });
+    const hash = await cfg.walletClient.writeContract(request);
+    const receipt = await cfg.publicClient.waitForTransactionReceipt({ hash });
+    if (receipt.status !== "success") throw new Error(`${functionName} reverted in ${hash}`);
+    return hash;
+  }
+
+  /** Checks one intent; executes it if funded, or sweeps it after expiry. Returns the updated intent. */
   async function process(intent: Intent, nowSec: bigint): Promise<Intent> {
-    if (intent.status !== "waiting") return intent;
+    const done = ["executed", "closed", "expired", "swept"];
+    if (done.includes(intent.status)) return intent;
+    const balance = await cfg.publicClient.readContract({ address: intent.action.token, abi: erc20Abi, functionName: "balanceOf", args: [intent.vault] });
+
     if (nowSec > intent.action.expiry) {
-      intent.status = "expired";
+      if (balance === 0n || !sweepExpired) {
+        intent.status = "expired";
+      } else {
+        try {
+          intent.txHash = await send("fallbackToPayee", intent);
+          intent.status = "swept";
+          intent.lastError = undefined;
+          log(`swept ${intent.vault} to ${intent.action.fallbackTo} in ${intent.txHash}`);
+        } catch (e) {
+          intent.lastError = (e as Error).message.split("\n")[0];
+          intent.lastTriedAt = Date.now();
+        }
+      }
       await cfg.store.put(intent);
       return intent;
     }
+    if (intent.status === "failed") return intent;
+
     const closed = await cfg.publicClient.readContract({ address: cfg.factory, abi: jauntFactoryAbi, functionName: "closed", args: [intent.vault] });
     if (closed) {
       intent.status = "closed";
       await cfg.store.put(intent);
       return intent;
     }
-    const balance = await cfg.publicClient.readContract({ address: intent.action.token, abi: erc20Abi, functionName: "balanceOf", args: [intent.vault] });
     if (balance < intent.action.amount) return intent;
+    if (intent.lastTriedAt && Date.now() - intent.lastTriedAt < retryMs) return intent;
 
-    const account = cfg.walletClient.account;
-    if (!account) throw new Error("wallet client has no account");
+    // An invoice paid another way (or past due) can never be paid by this vault: stop, don't burn gas.
+    if (cfg.invoiceBook && isAddressEqual(intent.action.target, cfg.invoiceBook)) {
+      const unpayable = await invoiceUnpayable(intent.action, nowSec);
+      if (unpayable) {
+        intent.status = "failed";
+        intent.lastError = unpayable;
+        await cfg.store.put(intent);
+        log(`won't execute ${intent.vault}: ${unpayable}`);
+        return intent;
+      }
+    }
+
     try {
-      const { request } = await cfg.publicClient.simulateContract({
-        account,
-        address: cfg.factory,
-        abi: jauntFactoryAbi,
-        functionName: "execute",
-        args: [intent.action, intent.reclaimKey],
-      });
-      const hash = await cfg.walletClient.writeContract(request);
-      const receipt = await cfg.publicClient.waitForTransactionReceipt({ hash });
-      if (receipt.status !== "success") throw new Error(`execute reverted in ${hash}`);
+      intent.txHash = await send("execute", intent);
       intent.status = "executed";
-      intent.txHash = hash;
-      log(`executed ${intent.vault} in ${hash}`);
+      intent.lastError = undefined;
+      log(`executed ${intent.vault} in ${intent.txHash}`);
     } catch (e) {
-      // Leave it waiting: the action may become runnable, or the payer may reclaim.
-      intent.lastError = (e as Error).message.split("\n")[0];
-      log(`could not execute ${intent.vault}: ${intent.lastError}`);
+      const msg = (e as Error).message;
+      intent.lastError = msg.split("\n")[0];
+      intent.lastTriedAt = Date.now();
+      // A revert that can never clear (invoice paid another way, say) stops retries; the payer reclaims.
+      if (PERMANENT.test(msg)) intent.status = "failed";
+      log(`could not execute ${intent.vault}: ${intent.lastError}${intent.status === "failed" ? " (permanent)" : ""}`);
     }
     await cfg.store.put(intent);
     return intent;
   }
 
-  async function tick(): Promise<Intent[]> {
-    const block = await cfg.publicClient.getBlock();
-    const out: Intent[] = [];
-    for (const i of await cfg.store.all()) out.push(await process(i, block.timestamp));
-    return out;
+  function tick(): Promise<Intent[]> {
+    return serial(async () => {
+      const block = await cfg.publicClient.getBlock();
+      const out: Intent[] = [];
+      for (const i of await cfg.store.all()) out.push(await process(i, block.timestamp));
+      return out;
+    });
   }
 
   /**
@@ -230,31 +361,31 @@ export function createExecutor(cfg: ExecutorConfig) {
    * The relayer keeps the reclaim's own capped tip. Only sent if a simulation succeeds.
    * `minTip` stops anyone draining the relayer's gas with zero-tip reclaims.
    */
-  async function relayReclaim(action: Action, reclaimKey: Address, next: Action, sig: Hex, minTip = 0n): Promise<Hex> {
-    if (!isAddress(reclaimKey)) throw new Error("reclaimKey is not an address");
-    if (next.maxTip < minTip) throw new Error(`reclaim must allow a tip of at least ${minTip}`);
-    const account = cfg.walletClient.account;
-    if (!account) throw new Error("wallet client has no account");
-    const { request, result } = await cfg.publicClient.simulateContract({
-      account,
-      address: cfg.factory,
-      abi: jauntFactoryAbi,
-      functionName: "reclaim",
-      args: [action, reclaimKey, next, sig],
+  function relayReclaim(action: Action, reclaimKey: Address, next: Action, sig: Hex, minTip = 0n): Promise<Hex> {
+    return serial(async () => {
+      if (!isAddress(reclaimKey)) throw new Error("reclaimKey is not an address");
+      if (next.maxTip < minTip) throw new Error(`reclaim must allow a tip of at least ${minTip}`);
+      const { request, result } = await cfg.publicClient.simulateContract({
+        account: account(),
+        address: cfg.factory,
+        abi: jauntFactoryAbi,
+        functionName: "reclaim",
+        args: [action, reclaimKey, next, sig],
+      });
+      if (result < minTip) throw new Error("vault balance can't cover the relay tip");
+      const hash = await cfg.walletClient.writeContract(request);
+      const receipt = await cfg.publicClient.waitForTransactionReceipt({ hash });
+      if (receipt.status !== "success") throw new Error(`reclaim reverted in ${hash}`);
+      const vault = predictVault(cfg.factory, await vaultCodeHash(), action, reclaimKey);
+      const intent = await cfg.store.get(vault);
+      if (intent && (intent.status === "waiting" || intent.status === "failed")) {
+        intent.status = "closed";
+        intent.txHash = hash;
+        await cfg.store.put(intent);
+      }
+      log(`relayed reclaim for ${vault} in ${hash}`);
+      return hash;
     });
-    if (result < minTip) throw new Error("vault balance can't cover the relay tip");
-    const hash = await cfg.walletClient.writeContract(request);
-    const receipt = await cfg.publicClient.waitForTransactionReceipt({ hash });
-    if (receipt.status !== "success") throw new Error(`reclaim reverted in ${hash}`);
-    const vault = predictVault(cfg.factory, await vaultCodeHash(), action, reclaimKey);
-    const intent = await cfg.store.get(vault);
-    if (intent && intent.status === "waiting") {
-      intent.status = "closed";
-      intent.txHash = hash;
-      await cfg.store.put(intent);
-    }
-    log(`relayed reclaim for ${vault} in ${hash}`);
-    return hash;
   }
 
   return { register, process, tick, vaultCodeHash, relayReclaim };
