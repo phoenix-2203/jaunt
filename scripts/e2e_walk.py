@@ -129,6 +129,35 @@ with sync_playwright() as p:
     pw.get_by_role("link", name="Open pay page").click()
     expect(pw.get_by_text("12.50 tUSDT")).to_be_visible(timeout=20000)
 
+    # Accessibility (axe-core, WCAG 2 A/AA) and phone overflow on every page, light and dark.
+    axe = os.path.join(os.path.dirname(__file__), "..", "node_modules", "axe-core", "axe.min.js")
+    pages = ["/", "/app", url.split("#")[0], url.split("#")[0].replace("/pay/", "/receipt/"), url.split("#")[0].replace("/pay/", "/reclaim/"), proof, "/proof"]
+    problems = []
+    axe_checks = 0
+    for scheme in ["light", "dark"]:
+        for width in [1280, 375]:
+            c2 = b.new_context(viewport={"width": width, "height": 900}, color_scheme=scheme)
+            for path in pages:
+                pa = c2.new_page()
+                pa.goto(path if path.startswith("http") else BASE + path)
+                pa.wait_for_timeout(2500)
+                if width == 375:
+                    sw = pa.evaluate("document.documentElement.scrollWidth")
+                    if sw > 375:
+                        problems.append(f"{scheme} {path}: phone overflow {sw}px")
+                    continue
+                pa.add_script_tag(path=axe)
+                res = pa.evaluate("axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a','wcag2aa','wcag21aa']}})")
+                axe_checks += sum(len(x["nodes"]) for x in res["passes"])
+                for v in res["violations"]:
+                    problems.append(f"{scheme} {path}: {v['id']} ({v['impact']}) x{len(v['nodes'])}: {v['nodes'][0]['target']} {v['nodes'][0].get('failureSummary','')[:160]}")
+            c2.close()
+    print(f"axe: {axe_checks} element checks passed across {len(pages)} pages, light and dark")
+    assert axe_checks > 200, "axe didn't run"
+    if problems:
+        print("\n".join(problems))
+    assert not problems, f"{len(problems)} accessibility or layout problems"
+
     # Phone width check.
     ph = b.new_context(viewport={"width": 375, "height": 800}, color_scheme="dark").new_page()
     ph.goto(url)
