@@ -33,6 +33,16 @@ export const invoiceBookAbi = [
       },
     ],
   },
+  {
+    type: "function",
+    name: "pay",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "id", type: "uint256" },
+      { name: "receipt", type: "bytes32" },
+    ],
+    outputs: [],
+  },
   { type: "function", name: "count", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
   {
     type: "function",
