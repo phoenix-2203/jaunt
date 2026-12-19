@@ -1,51 +1,9 @@
 import { createServer, type IncomingMessage } from "node:http";
-import { readFile, writeFile, rename } from "node:fs/promises";
 import { createPublicClient, createWalletClient, http, isAddress, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { bsc, bscTestnet } from "viem/chains";
-import { createExecutor, parseAction, type Intent, type IntentStore } from "./executor.ts";
-
-/** JSON-file store so intents survive restarts. bigint fields are written as strings. */
-class FileStore implements IntentStore {
-  private cache = new Map<string, Intent>();
-  private loaded = false;
-  private path: string;
-  constructor(path: string) {
-    this.path = path;
-  }
-
-  private async load() {
-    if (this.loaded) return;
-    try {
-      const rows = JSON.parse(await readFile(this.path, "utf8")) as Record<string, unknown>[];
-      for (const r of rows) {
-        const i = r as unknown as Intent & { action: Record<string, unknown> };
-        this.cache.set(String(i.vault).toLowerCase(), { ...i, action: parseAction(i.action) });
-      }
-    } catch {
-      /* first run */
-    }
-    this.loaded = true;
-  }
-  private async save() {
-    const rows = [...this.cache.values()].map((i) => JSON.parse(JSON.stringify(i, (_, v) => (typeof v === "bigint" ? v.toString() : v))));
-    await writeFile(`${this.path}.tmp`, JSON.stringify(rows, null, 2));
-    await rename(`${this.path}.tmp`, this.path);
-  }
-  async all() {
-    await this.load();
-    return [...this.cache.values()];
-  }
-  async get(vault: Address) {
-    await this.load();
-    return this.cache.get(vault.toLowerCase());
-  }
-  async put(i: Intent) {
-    await this.load();
-    this.cache.set(i.vault.toLowerCase(), i);
-    await this.save();
-  }
-}
+import { createExecutor, parseAction } from "./executor.ts";
+import { FileStore } from "./store.ts";
 
 function env(name: string): string {
   const v = process.env[name];
@@ -67,6 +25,7 @@ const transport = http(env("RPC_URL"));
 const account = privateKeyToAccount(env("EXECUTOR_PRIVATE_KEY") as Hex);
 const factory = env("FACTORY_ADDRESS") as Address;
 const store = new FileStore(process.env.STORE_PATH ?? "intents.json");
+await store.all(); // fail at start, not mid-request, if the store file is damaged
 const invoiceBook = process.env.INVOICE_BOOK && isAddress(process.env.INVOICE_BOOK) ? (process.env.INVOICE_BOOK as Address) : undefined;
 if (!invoiceBook && process.env.ALLOW_ANY_ACTION !== "true") throw new Error("set INVOICE_BOOK (or ALLOW_ANY_ACTION=true to run any action)");
 
