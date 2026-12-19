@@ -131,7 +131,7 @@ createServer(async (req, res) => {
       return void res.writeHead(200, { "content-type": "application/json" }).end(json(intent));
     }
     if (req.method === "GET" && req.url === "/health") {
-      return void res.writeHead(200, { "content-type": "application/json" }).end(json({ ok: true, chainId: chain.id, factory, executor: account.address }));
+      return void res.writeHead(200, { "content-type": "application/json" }).end(json({ ok: true, chainId: chain.id, factory, invoiceBook: invoiceBook ?? null, executor: account.address }));
     }
     res.writeHead(404).end();
   } catch (e) {
