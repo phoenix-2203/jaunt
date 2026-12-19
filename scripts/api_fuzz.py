@@ -34,7 +34,7 @@ def check(name, status, body):
         except Exception:
             failures.append(f"{name}: {status} without a JSON error: {body[:80]!r}")
 
-for route in ["/api/quote", "/api/simulate", "/api/demo-invoice", "/api/register"]:
+for route in ["/api/quote", "/api/simulate", "/api/demo-invoice", "/api/register", "/api/reclaim"]:
     for b in junk:
         s, body = call("POST", APP + route, b)
         check(f"POST {route} {json.dumps(b)[:60]}", s, body)

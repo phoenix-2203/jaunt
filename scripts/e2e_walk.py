@@ -59,6 +59,46 @@ with sync_playwright() as p:
     pg2.get_by_role("button", name="Use pay code").click()
     expect(pg2.get_by_text("paid, but not with this pay code")).to_be_visible(timeout=20000)
 
+    # Reclaim: a second payer's address for the same (already paid) invoice gets funded.
+    # They get it back with their pay code through the relay, with no BNB of their own.
+    import secrets, json as _json, urllib.request as _u
+    rpc = os.environ.get("RPC_URL", "http://127.0.0.1:8545")
+    token = os.environ["TOKEN"]
+    def rpc_call(method, params):
+        req = _u.Request(rpc, data=_json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode(), headers={"content-type": "application/json"})
+        return _json.loads(_u.urlopen(req).read())["result"]
+    def balance(addr):
+        data = "0x70a08231" + addr[2:].lower().rjust(64, "0")
+        return int(rpc_call("eth_call", [{"to": token, "data": data}, "latest"]), 16)
+    code_b = "jaunt1-" + secrets.token_hex(32)
+    pg3 = b.new_context().new_page()
+    pg3.on("pageerror", lambda e: errors.append(str(e)))
+    pg3.goto(url.replace("/pay/", "/reclaim/").split("#")[0])
+    pg3.get_by_label("Your pay code").fill(code_b)
+    pg3.get_by_role("button", name="Use pay code").click()
+    expect(pg3.get_by_text("There's nothing to reclaim")).to_be_visible(timeout=20000)
+    vault = pg3.locator("a[href*='/address/0x']").first.get_attribute("href").rsplit("/", 1)[1]
+    amount = 7 * 10**18
+    data = "0x40c10f19" + vault[2:].lower().rjust(64, "0") + hex(amount)[2:].rjust(64, "0")
+    funder = rpc_call("eth_accounts", [])[5]
+    rpc_call("eth_sendTransaction", [{"from": funder, "to": token, "data": data}])
+    refund_to = "0x" + secrets.token_hex(20)
+    pg3.reload()
+    pg3.get_by_label("Your pay code").fill(code_b)
+    pg3.get_by_role("button", name="Use pay code").click()
+    pg3.get_by_label("Your BNB Chain address").fill(refund_to)
+    pg3.get_by_role("button", name="Reclaim").click()
+    try:
+        expect(pg3.get_by_text("Sent back.")).to_be_visible(timeout=60000)
+    except AssertionError:
+        pg3.screenshot(path=f"{SHOTS}/fail-reclaim.png", full_page=True)
+        print("page errors:", errors)
+        raise
+    got = balance(refund_to)
+    assert got == amount - 2 * 10**16, f"refund got {got}"
+    assert balance(vault) == 0
+    pg3.screenshot(path=f"{SHOTS}/7-reclaimed.png", full_page=True)
+
     # Phone width check.
     ph = b.new_context(viewport={"width": 375, "height": 800}, color_scheme="dark").new_page()
     ph.goto(url)
@@ -68,4 +108,4 @@ with sync_playwright() as p:
     assert sw <= 375, f"phone page overflows: scrollWidth {sw}"
     assert not errors, f"console errors: {errors}"
     b.close()
-    print("e2e: invoice created, paid through the executor, receipt proven, tampering rejected")
+    print("e2e: invoice created, paid through the executor, receipt proven, tampering rejected, reclaim relayed")

@@ -65,10 +65,10 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
       const sig = await privateKeyToAccount(keys.reclaimPrivateKey).signMessage({
         message: { raw: reclaimInnerHash(BigInt(c.id), c.factory, plan.vault, nonce, hashAction(next)) },
       });
-      const r = await fetch(`${c.executorUrl}/reclaim`, {
+      const r = await fetch("/api/reclaim", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ action: plan.action, reclaimKey: keys.reclaimKey, next, sig }, (_, v) => (typeof v === "bigint" ? v.toString() : v)),
+        body: JSON.stringify({ chainId, action: plan.action, reclaimKey: keys.reclaimKey, next, sig }, (_, v) => (typeof v === "bigint" ? v.toString() : v)),
       });
       const b = await r.json();
       if (!r.ok) throw new Error(b.error ?? "The relay refused the reclaim.");
@@ -102,8 +102,14 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
         </dl>
       </section>
 
+      {result?.hash && (
+        <p className="notice">
+          Sent back.{" "}
+          <a href={`${c.explorer}/tx/${result.hash}`} target="_blank" rel="noreferrer" className="mono">{short(result.hash, 10)}</a>
+        </p>
+      )}
       {balance === 0n ? (
-        <p className="notice">There's nothing to reclaim at this address.</p>
+        !result?.hash && <p className="notice">There's nothing to reclaim at this address.</p>
       ) : (
         <section className="card">
           <h2>Send it back to you</h2>
@@ -121,12 +127,6 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
             {busy ? "Signing and relaying…" : "Reclaim"}
           </button>
           {!canRelay && <p className="muted small">{c.executorUrl ? "The balance is too small to cover the relay." : "No relay is configured for this network."}</p>}
-          {result?.hash && (
-            <p className="notice">
-              Sent back.{" "}
-              <a href={`${c.explorer}/tx/${result.hash}`} target="_blank" rel="noreferrer" className="mono">{short(result.hash, 10)}</a>
-            </p>
-          )}
           {result?.error && <p className="notice danger">{result.error}</p>}
         </section>
       )}
