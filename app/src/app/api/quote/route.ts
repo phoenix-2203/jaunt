@@ -24,7 +24,8 @@ export async function POST(req: Request) {
   if (!invoice) return bad("No such invoice.", 404);
   if (invoice.paid) return bad("This invoice is already paid.", 409);
   const now = BigInt(Math.floor(Date.now() / 1000));
-  if (invoice.expiry <= now + 900n) return bad("This invoice expires too soon to pay safely.", 409);
+  // A swap takes about 8 minutes and can run late; leave room so the money never lands after the due time.
+  if (invoice.expiry <= now + 3600n) return bad("This invoice is due in under an hour, too soon to pay safely. Ask the merchant for a new one.", 409);
   if (invoice.token.toLowerCase() !== c.token.toLowerCase()) return bad("This invoice isn't priced in BSC-USD.", 409);
 
   const plan = planInvoicePayment({
@@ -35,7 +36,7 @@ export async function POST(req: Request) {
     keys: { reclaimKey: b.reclaimKey as Address, receiptKey: b.receiptKey as Address },
   });
   // 1Click refunds on Zcash if the swap can't complete before this time.
-  const deadline = new Date(Math.min(Date.now() + 2 * 3600_000, Number(invoice.expiry) * 1000 - 600_000));
+  const deadline = new Date(Math.min(Date.now() + 2 * 3600_000, Number(invoice.expiry) * 1000 - 45 * 60_000));
   try {
     const q = await oneClick.quote(zecToBscQuoteBody({ vault: plan.vault, amountOut: plan.fundAmount, refundTo, deadline, dry: b.dry === "true" }));
     if (q.quote.amountOut !== plan.fundAmount.toString()) return bad("1Click returned a different amount. Try again.", 502);

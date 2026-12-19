@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One-command local check: a Hardhat chain posing as BNB testnet (97), the contracts, the executor,
-# the app, then a headless browser walking the payer flow. Uses Hardhat's public dev keys only.
+# the app, then a headless browser walking the payer flow. E2E_PROD=1 runs a production build. Uses Hardhat's public dev keys only.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$PWD
@@ -12,7 +12,7 @@ pids=()
 cleanup() { for p in "${pids[@]}"; do kill "$p" 2>/dev/null || true; done; }
 trap cleanup EXIT
 
-wait_for() { for _ in $(seq 1 60); do curl -sf "$1" >/dev/null 2>&1 && return 0; sleep 1; done; echo "timed out waiting for $1"; exit 1; }
+wait_for() { for _ in $(seq 1 240); do curl -sf "$1" >/dev/null 2>&1 && return 0; sleep 1; done; echo "timed out waiting for $1"; exit 1; }
 
 (cd contracts && npx hardhat node --chain-id 97 >"$LOGS/node.log" 2>&1) & pids+=($!)
 for _ in $(seq 1 60); do curl -sf -X POST -H 'content-type: application/json' --data '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}' http://127.0.0.1:8545 >/dev/null && break; sleep 1; done
@@ -28,9 +28,10 @@ echo "factory $FACTORY  book $BOOK  token $TOKEN"
   STORE_PATH="$LOGS/intents.json" node --experimental-strip-types src/server.ts >"$LOGS/executor.log" 2>&1) & pids+=($!)
 wait_for http://127.0.0.1:8787/health
 
-(cd app && NEXT_PUBLIC_BSC_TESTNET_RPC_URL=http://127.0.0.1:8545 NEXT_PUBLIC_BSC_TESTNET_FACTORY=$FACTORY NEXT_PUBLIC_BSC_TESTNET_BOOK=$BOOK \
-  NEXT_PUBLIC_BSC_TESTNET_TOKEN=$TOKEN NEXT_PUBLIC_BSC_TESTNET_EXECUTOR_URL=http://127.0.0.1:8787 SIMULATOR_PRIVATE_KEY=$K2 \
-  npx next dev -p 3100 >"$LOGS/app.log" 2>&1) & pids+=($!)
+(cd app && export NEXT_PUBLIC_BSC_TESTNET_RPC_URL=http://127.0.0.1:8545 NEXT_PUBLIC_BSC_TESTNET_FACTORY=$FACTORY NEXT_PUBLIC_BSC_TESTNET_BOOK=$BOOK \
+  NEXT_PUBLIC_BSC_TESTNET_TOKEN=$TOKEN NEXT_PUBLIC_BSC_TESTNET_EXECUTOR_URL=http://127.0.0.1:8787 SIMULATOR_PRIVATE_KEY=$K2
+  if [ "${E2E_PROD:-}" = 1 ]; then npx next build >"$LOGS/build.log" 2>&1 && exec npx next start -p 3100 >"$LOGS/app.log" 2>&1
+  else exec npx next dev -p 3100 >"$LOGS/app.log" 2>&1; fi) & pids+=($!)
 wait_for http://127.0.0.1:3100/app
 
 APP_URL=http://localhost:3100 SHOTS_DIR="$LOGS/shots" python3 scripts/e2e_walk.py

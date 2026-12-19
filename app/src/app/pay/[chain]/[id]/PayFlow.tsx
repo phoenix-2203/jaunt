@@ -13,8 +13,15 @@ type Track = { swap?: string; vaultBalance?: bigint; closed?: boolean; paid?: bo
 
 const storeKey = (chainId: number, id: string) => `jaunt:pay:${chainId}:${id}`;
 
-export function PayFlow({ chainId, invoiceId, note }: { chainId: 56 | 97; invoiceId: string; note: string }) {
+export function PayFlow({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: string }) {
   const c = CHAINS[chainId];
+  const [note, setNote] = useState("");
+  useEffect(() => {
+    // Note is in the fragment (#n=…); older links used ?n=.
+    const h = new URLSearchParams(window.location.hash.slice(1)).get("n");
+    const q = new URLSearchParams(window.location.search).get("n");
+    setNote((h ?? q ?? "").slice(0, 140));
+  }, []);
   const [invoice, setInvoice] = useState<Invoice>();
   const [codeHash, setCodeHash] = useState<Hex>();
   const [error, setError] = useState("");
@@ -44,7 +51,7 @@ export function PayFlow({ chainId, invoiceId, note }: { chainId: 56 | 97; invoic
   // Restore a pay code kept on this device for this invoice.
   useEffect(() => {
     try {
-      const kept = localStorage.getItem(storeKey(chainId, invoiceId));
+      const kept = localStorage.getItem(storeKey(chainId, invoiceId)) ?? sessionStorage.getItem(storeKey(chainId, invoiceId));
       if (kept) {
         setKeys(payKeysFromCode(kept));
         setSaved(true);
@@ -67,6 +74,8 @@ export function PayFlow({ chainId, invoiceId, note }: { chainId: 56 | 97; invoic
     if (!keys) return;
     setSaved(true);
     try {
+      // Kept for this tab even when not remembered, so a refresh can't create a second payment address.
+      sessionStorage.setItem(storeKey(chainId, invoiceId), keys.code);
       if (remember) localStorage.setItem(storeKey(chainId, invoiceId), keys.code);
     } catch {
       /* ignore */
@@ -83,18 +92,24 @@ export function PayFlow({ chainId, invoiceId, note }: { chainId: 56 | 97; invoic
     }
   }
 
-  // Tell the executor about this vault so it executes as soon as the money lands.
+  // Tell the executor about this vault (through the app, so it never sees the payer's IP).
+  const [registerError, setRegisterError] = useState("");
   useEffect(() => {
     if (!plan || !keys || !saved || registered !== "no") return;
     if (!c.executorUrl) return setRegistered("skipped");
-    fetch(`${c.executorUrl}/intents`, {
+    fetch("/api/register", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: plan.action, reclaimKey: keys.reclaimKey, vault: plan.vault }, (_, v) => (typeof v === "bigint" ? v.toString() : v)),
+      body: JSON.stringify({ chainId, action: plan.action, reclaimKey: keys.reclaimKey, vault: plan.vault }, (_, v) => (typeof v === "bigint" ? v.toString() : v)),
     })
-      .then((r) => setRegistered(r.ok ? "yes" : "skipped"))
+      .then(async (r) => {
+        if (r.ok) return setRegistered("yes");
+        const b = await r.json().catch(() => ({}));
+        setRegisterError(b.error ?? "The executor didn't accept this payment.");
+        setRegistered("skipped");
+      })
       .catch(() => setRegistered("skipped"));
-  }, [plan, keys, saved, registered, c.executorUrl]);
+  }, [plan, keys, saved, registered, c.executorUrl, chainId]);
 
   async function getQuote() {
     if (!keys || !plan) return;
@@ -209,11 +224,20 @@ export function PayFlow({ chainId, invoiceId, note }: { chainId: 56 | 97; invoic
         </dl>
       </section>
 
+      {registerError && !invoice.paid && (
+        <p className="notice warn">
+          {registerError} Don't send money yet. If you already did, use <a href={`/reclaim/${c.key}/${invoiceId}`}>reclaim</a>.
+        </p>
+      )}
+
       {paidByOther && <p className="notice">This invoice is already paid. If you paid it, open your receipt with your pay code.</p>}
 
       {!invoice.paid && !expired && !keys && (
         <section className="card">
           <h2>1. Your pay code</h2>
+          <p className="notice warn small">
+            Check that the address under To belongs to who you mean to pay: ask them through a channel you trust. Already paid this invoice? Don't make a new code: use the one you saved below.
+          </p>
           <p>
             Jaunt makes a one-time code for this payment. It never leaves this browser. With it you can get the money back if the swap stalls, and prove later that you paid,
             without showing your wallet.
@@ -287,7 +311,7 @@ export function PayFlow({ chainId, invoiceId, note }: { chainId: 56 | 97; invoic
                   <label className="field">
                     <span>Refund address on Zcash</span>
                     <input value={refundTo} onChange={(e) => setRefundTo(e.target.value)} placeholder="u1… from your wallet's receive screen" />
-                    <small>If the swap can't complete, NEAR Intents sends your ZEC back here. Use a fresh address from your own wallet.</small>
+                    <small>If the swap can't complete, NEAR Intents sends your ZEC back here. Use a fresh unified address (u1…) from your own wallet; a transparent t-address shows the refund in public.</small>
                   </label>
                   <button className="btn primary" disabled={busy === "quote" || !refundTo.trim()} onClick={getQuote}>
                     {busy === "quote" ? "Getting a live quote…" : "Get a live quote"}

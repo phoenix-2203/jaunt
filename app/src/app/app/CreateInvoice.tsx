@@ -103,7 +103,7 @@ export function CreateInvoice() {
         <label className="field">
           <span>Note for the payer</span>
           <input value={note} maxLength={140} onChange={(e) => setNote(e.target.value)} placeholder="Logo design, invoice 2026-118" />
-          <small>Only its hash goes on chain. The note travels in the link, and the pay page checks it matches.</small>
+          <small>Only its hash goes on chain. The note travels in the link (never sent to a server), and the pay page checks it matches.</small>
         </label>
         <label className="field">
           <span>Due in</span>
@@ -149,7 +149,8 @@ export function CreateInvoice() {
 }
 
 function Made({ made, onAgain }: { made: Made; onAgain: () => void }) {
-  const path = `/pay/${made.chain.key}/${made.id}${made.note ? `?n=${encodeURIComponent(made.note)}` : ""}`;
+    // The note rides after "#", which browsers never send to a server, so it stays out of logs.
+  const path = `/pay/${made.chain.key}/${made.id}${made.note ? `#n=${encodeURIComponent(made.note)}` : ""}`;
   const [url, setUrl] = useState(path);
   const [svg, setSvg] = useState("");
   useEffect(() => {

@@ -10,7 +10,7 @@ export function usePayCode(chainId: number, invoiceId: string) {
   const [error, setError] = useState("");
   useEffect(() => {
     try {
-      const kept = localStorage.getItem(storeKey(chainId, invoiceId));
+      const kept = localStorage.getItem(storeKey(chainId, invoiceId)) ?? sessionStorage.getItem(storeKey(chainId, invoiceId));
       if (kept) setKeys(payKeysFromCode(kept));
     } catch {
       /* storage blocked */
@@ -27,6 +27,7 @@ export function usePayCode(chainId: number, invoiceId: string) {
   function forget() {
     try {
       localStorage.removeItem(storeKey(chainId, invoiceId));
+      sessionStorage.removeItem(storeKey(chainId, invoiceId));
     } catch {
       /* ignore */
     }

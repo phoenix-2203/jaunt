@@ -18,12 +18,17 @@ with sync_playwright() as p:
     pg.on("console", lambda m: m.type == "error" and errors.append(m.text))
     pg.on("pageerror", lambda e: errors.append(str(e)))
 
-    pg.goto(f"{BASE}/app")
+    resp = pg.goto(f"{BASE}/app")
+    h = resp.headers
+    assert "frame-ancestors 'none'" in h.get("content-security-policy", ""), "missing CSP"
+    assert h.get("referrer-policy") == "no-referrer", "missing Referrer-Policy"
     pg.get_by_label("Note for the payer").fill("Logo design, invoice 118")
     pg.get_by_role("button", name="Create a demo invoice").click()
     expect(pg.get_by_text(re.compile(r"Invoice #\d+ is live"))).to_be_visible(timeout=60000)
     pg.screenshot(path=f"{SHOTS}/1-created.png", full_page=True)
+    link = pg.get_by_label("Pay link").inner_text() if pg.get_by_label("Pay link").count() else ""
     pg.get_by_role("link", name="Open pay page").click()
+    assert "#n=" in pg.url and "?n=" not in pg.url, f"note must ride in the fragment: {pg.url}"
     expect(pg.get_by_text("matches the invoice")).to_be_visible(timeout=20000)
     pg.get_by_role("button", name="Make my pay code").click()
     code = pg.get_by_label("Your pay code").inner_text()

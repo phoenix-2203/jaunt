@@ -26,6 +26,7 @@ export function limited(key: string, max: number, windowMs: number): boolean {
   }
   list.push(now);
   hits.set(key, list);
+  if (hits.size > 50_000) hits.clear();
   return false;
 }
 
