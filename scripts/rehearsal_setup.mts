@@ -19,4 +19,7 @@ const now = (await pc.getBlock()).timestamp;
 const hash = await wc.writeContract({ address: book, abi: invoiceBookAbi, functionName: "create", args: [BSC_USD, parseUnits("25", 18), account, now + 3n * 86_400n, `0x${"00".repeat(32)}`] });
 const receipt = await pc.waitForTransactionReceipt({ hash });
 const [ev] = parseEventLogs({ abi: invoiceBookAbi, eventName: "InvoiceCreated", logs: receipt.logs });
-console.log(JSON.stringify({ invoiceId: ev.args.id.toString(), payee: account }));
+// A second invoice priced in some other token, which the pay page must refuse.
+const h2 = await wc.writeContract({ address: book, abi: invoiceBookAbi, functionName: "create", args: [book, 5n, account, now + 86_400n, `0x${"00".repeat(32)}`] });
+await pc.waitForTransactionReceipt({ hash: h2 });
+console.log(JSON.stringify({ invoiceId: ev.args.id.toString(), wrongTokenId: (ev.args.id + 1n).toString(), payee: account }));

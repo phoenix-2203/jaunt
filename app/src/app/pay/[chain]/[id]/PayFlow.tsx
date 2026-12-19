@@ -13,6 +13,7 @@ type Quote = { vault: Address; fundAmount: string; quote: OneClickQuote; deadlin
 type Track = { swap?: string; vaultBalance?: bigint; closed?: boolean; paid?: boolean; checkedAt?: number };
 
 const storeKey = (chainId: number, id: string) => `jaunt:pay:${chainId}:${id}`;
+const quoteKey = (chainId: number, id: string) => `jaunt:quote:${chainId}:${id}`;
 
 export function PayFlow({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: string }) {
   const c = CHAINS[chainId];
@@ -69,11 +70,31 @@ export function PayFlow({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
       if (kept) {
         setKeys(payKeysFromCode(kept));
         setSaved(true);
+        // A quote you may already have paid: show it again rather than issue a new deposit address.
+        const q = localStorage.getItem(quoteKey(chainId, invoiceId)) ?? sessionStorage.getItem(quoteKey(chainId, invoiceId));
+        if (q) {
+          const parsed = JSON.parse(q) as Quote & { noirTx?: string };
+          if (new Date(parsed.deadline).getTime() > Date.now() - 6 * 3600_000) {
+            setQuote(parsed);
+            if (parsed.noirTx) setNoirTx(parsed.noirTx);
+          }
+        }
       }
     } catch {
       /* storage blocked: the payer keeps the code themselves */
     }
   }, [chainId, invoiceId]);
+
+  useEffect(() => {
+    if (!quote) return;
+    try {
+      const v = JSON.stringify({ ...quote, noirTx: noirTx || undefined });
+      sessionStorage.setItem(quoteKey(chainId, invoiceId), v);
+      if (localStorage.getItem(storeKey(chainId, invoiceId))) localStorage.setItem(quoteKey(chainId, invoiceId), v);
+    } catch {
+      /* ignore */
+    }
+  }, [quote, noirTx, chainId, invoiceId]);
 
   const plan: PayPlan | undefined = useMemo(() => {
     if (!invoice || !codeHash || !keys || !isDeployed(c)) return undefined;
@@ -229,7 +250,14 @@ export function PayFlow({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
   if (error && !invoice) return <p className="notice danger">{error}</p>;
   if (!invoice) return <p className="muted">Reading the invoice from {c.label}…</p>;
 
-  const amount = `${fmtAmount(invoice.amount, c.tokenDecimals)} ${c.tokenSymbol}`;
+  const wrongToken = Boolean(c.token && invoice.token.toLowerCase() !== c.token.toLowerCase());
+  const amount = wrongToken ? `${invoice.amount.toString()} units of ${short(invoice.token)}` : `${fmtAmount(invoice.amount, c.tokenDecimals)} ${c.tokenSymbol}`;
+  if (wrongToken)
+    return (
+      <p className="notice danger">
+        Invoice #{invoiceId} asks for {amount}, a token Jaunt doesn't pay in on {c.label}. Don't send anything; ask the merchant for a {c.tokenSymbol} invoice.
+      </p>
+    );
   const paidByOther = invoice.paid && !keys;
 
   return (

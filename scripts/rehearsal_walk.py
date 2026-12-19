@@ -53,6 +53,19 @@ with sync_playwright() as p:
     st = json.loads(urllib.request.urlopen(f"{BASE}/api/status?depositAddress={q['depositAddress']}", timeout=30).read())
     assert st["status"] == "PENDING_DEPOSIT", st
     pg.screenshot(path=os.environ.get("SHOTS_DIR", ".") + "/rehearsal-noir.png", full_page=True)
+
+    # Reloading must show the same payment, not issue a new deposit address you might pay twice.
+    quotes = []
+    pg.on("request", lambda r: quotes.append(r.url) if r.url.endswith("/api/quote") else None)
+    pg.reload()
+    expect(pg.get_by_text("Sent from Noir.")).to_be_visible(timeout=30000)
+    pg.wait_for_timeout(3000)
+    assert not quotes, f"reload asked for a new quote: {quotes}"
+
+    # An invoice in another token is refused outright.
+    pw = ctx.new_page()
+    pw.goto(f"{BASE}/pay/bsc/{os.environ['WRONG_ID']}")
+    expect(pw.get_by_text("a token Jaunt doesn't pay in")).to_be_visible(timeout=30000)
     assert not errors, errors
     b.close()
-print("rehearsal: real quote for the predicted vault, Noir asked to send exactly it from shielded funds, 1Click shows it pending")
+print("rehearsal: quote kept across reload, wrong-token invoice refused, real quote for the predicted vault, Noir asked to send exactly it from shielded funds, 1Click shows it pending")

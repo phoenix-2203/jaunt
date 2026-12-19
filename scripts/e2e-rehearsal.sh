@@ -20,10 +20,12 @@ rm -rf contracts/ignition/deployments/local-rehearsal
   npx hardhat ignition deploy ignition/modules/Jaunt.ts --network bsc --deployment-id local-rehearsal >"$LOGS/deploy56.log" 2>&1)
 addr() { node -e "console.log(require('./contracts/ignition/deployments/local-rehearsal/deployed_addresses.json')['$1'])"; }
 FACTORY=$(addr 'Jaunt#JauntFactory'); BOOK=$(addr 'Jaunt#InvoiceBook')
-INVOICE_ID=$(cd app && RPC_URL=http://127.0.0.1:8546 BOOK=$BOOK node --experimental-strip-types ../scripts/rehearsal_setup.mts | node -e "process.stdin.on('data',d=>console.log(JSON.parse(d).invoiceId))")
+SETUP=$(cd app && RPC_URL=http://127.0.0.1:8546 BOOK=$BOOK node --experimental-strip-types ../scripts/rehearsal_setup.mts)
+INVOICE_ID=$(node -e "console.log(JSON.parse(process.argv[1]).invoiceId)" "$SETUP")
+WRONG_ID=$(node -e "console.log(JSON.parse(process.argv[1]).wrongTokenId)" "$SETUP")
 echo "factory $FACTORY  book $BOOK  invoice $INVOICE_ID"
 (cd app && export NEXT_PUBLIC_BSC_RPC_URL=http://127.0.0.1:8546 NEXT_PUBLIC_BSC_FACTORY=$FACTORY NEXT_PUBLIC_BSC_BOOK=$BOOK \
   NEXT_PUBLIC_BSC_TESTNET_FACTORY= NEXT_PUBLIC_BSC_TESTNET_BOOK= NEXT_PUBLIC_BSC_TESTNET_TOKEN= NEXT_PUBLIC_BSC_EXECUTOR_URL= SIMULATOR_PRIVATE_KEY=
   npx next build >"$LOGS/build56.log" 2>&1 && exec npx next start -p 3200 >"$LOGS/app56.log" 2>&1) & pids+=($!)
 for _ in $(seq 1 240); do curl -sf http://127.0.0.1:3200/app >/dev/null && break; sleep 1; done
-APP_URL=http://localhost:3200 INVOICE_ID=$INVOICE_ID SHOTS_DIR="$LOGS/shots" python3 scripts/rehearsal_walk.py
+APP_URL=http://localhost:3200 INVOICE_ID=$INVOICE_ID WRONG_ID=$WRONG_ID SHOTS_DIR="$LOGS/shots" python3 scripts/rehearsal_walk.py
