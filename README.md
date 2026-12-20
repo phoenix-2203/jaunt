@@ -4,7 +4,7 @@
 
 A merchant creates an invoice on BNB Chain and sends a link. The payer opens it, saves a one-time pay code, and pays in ZEC from their shielded balance, with one click in Noir Wallet or by QR from any Zcash wallet. NEAR Intents swaps the ZEC into exactly the invoice amount of USDT and delivers it to a one-time Jaunt address made for this payment. The address can do only one thing, pay that invoice, and anyone may run it for a 0.02 USDT tip. If anything stalls, the pay code gets the money back. Later, the same code proves the payer paid, without showing a wallet.
 
-**Try it in a few minutes:** `./scripts/e2e-local.sh` runs the whole flow in a browser on a local chain (create, pay, execute, receipt, reclaim). [Run it](#run-it) has the setup. A hosted testnet demo and the first mainnet payment are next (see [status](#status)).
+**Try it in two minutes, no wallet:** [jauntpay.vercel.app/app](https://jauntpay.vercel.app/app) → *Create a demo invoice* → *Open pay page* → *Make my pay code* → *Simulate the ZEC swap*. On BNB testnet, a simulator stands in for NEAR Intents; the executor pays the invoice about a minute later, then *Open my receipt* proves it. Developers: `./scripts/e2e-local.sh` runs the same flow on a local chain. The first mainnet payment from shielded ZEC is next (see [status](#status)).
 
 | | |
 |---|---|
@@ -93,7 +93,7 @@ Deposit and intent addresses are an existing pattern (Daimo Pay, Relay, Eco). Wh
 | The track asks for | Where |
 |---|---|
 | A verifiable end-to-end ZEC flow with a meaningful connection to BNB Chain | Shielded ZEC → NEAR Intents → Jaunt address → `InvoiceBook.pay` on BNB Smart Chain. Mainnet transaction hashes go in [status](#status) and on the app's proof page after the first payment. Until then: `./scripts/e2e-rehearsal.sh` (live 1Click) and `./scripts/e2e-local.sh` |
-| Accessible demo or reproducible run instructions | [Run it](#run-it); one-command browser walk; hosted testnet demo with no wallet needed (pending deploy) |
+| Accessible demo or reproducible run instructions | [jauntpay.vercel.app](https://jauntpay.vercel.app/app) (testnet, no wallet needed); [Run it](#run-it); one-command browser walk |
 | GitHub repository with setup and integration instructions | This repo; [docs/DEPLOY.md](docs/DEPLOY.md); SDK in [`sdk/`](sdk) |
 | Verifiable evidence such as transaction hashes | [status](#status) and `app/src/data/proof.ts` (filled from real runs only) |
 
@@ -170,7 +170,7 @@ To deploy and run it yourself on BNB testnet or mainnet, follow [docs/DEPLOY.md]
 | Contracts, SDK, executor, app | Built, tested, in CI |
 | BNB testnet contracts | **Live** (Dec 20, 2026): [JauntFactory](https://testnet.bscscan.com/address/0x29Fb927cb37689d3A28765fD656F152c96a5AFa0), [InvoiceBook](https://testnet.bscscan.com/address/0x1983b2FC083B3991E6AdF269adbC8b3C7CEd5CBF), [TestUSD](https://testnet.bscscan.com/address/0x885bdD9950805CB24e858319c6adAC0b6d07cb9f). Preflight passes: the factory's code matches this repo's production build |
 | Testnet end-to-end run | **Done**: invoice [created](https://testnet.bscscan.com/tx/0xce77881c59f7036367a9a789a3d4559c9607c14f4da5cbf9c44575c69ae5da2b), Jaunt address [funded](https://testnet.bscscan.com/tx/0x0fc79c2993a677107f5a443219d7608da3cb1ab930bb832711e738b4ca2e5eef) (simulator in place of NEAR Intents), invoice [paid by the executor](https://testnet.bscscan.com/tx/0x0181d233003b4f05f049c9435945d61a536ffef70c4012b4b9a1afa5f175f9f4), receipt proven on chain, a second payer [reclaimed through the relay](https://testnet.bscscan.com/tx/0x9dac5baefd946f965af0c9e4389a8cb3bdcf012e6ca032712f675750f22db9f8). Rerun: `scripts/testnet-smoke.mts` |
-| Hosted testnet demo | Pending (hosting) |
+| Hosted testnet demo | **Live**: [jauntpay.vercel.app](https://jauntpay.vercel.app), with the executor on its own server. Walked end to end in a browser on Dec 20, 2026: [swap simulated](https://testnet.bscscan.com/tx/0xe9fa76817655f57684a2fbfa49a010135e8c93dd9cdc432fde3eb4cb04665e81), invoice #2 paid by the executor, receipt proof valid, tampered proof rejected |
 | BNB Smart Chain mainnet deployment | Pending, after testnet |
 | First real payment from shielded ZEC | Pending; its hashes will be listed here and on the proof page |
 | Landing page | In design |
