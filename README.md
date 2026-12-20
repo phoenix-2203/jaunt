@@ -168,7 +168,9 @@ To deploy and run it yourself on BNB testnet or mainnet, follow [docs/DEPLOY.md]
 | Part | Status |
 |---|---|
 | Contracts, SDK, executor, app | Built, tested, in CI |
-| BNB testnet deployment and hosted demo | Pending (waiting on test BNB for gas) |
+| BNB testnet contracts | **Live** (Dec 20, 2026): [JauntFactory](https://testnet.bscscan.com/address/0x29Fb927cb37689d3A28765fD656F152c96a5AFa0), [InvoiceBook](https://testnet.bscscan.com/address/0x1983b2FC083B3991E6AdF269adbC8b3C7CEd5CBF), [TestUSD](https://testnet.bscscan.com/address/0x885bdD9950805CB24e858319c6adAC0b6d07cb9f). Preflight passes: the factory's code matches this repo's production build |
+| Testnet end-to-end run | **Done**: invoice [created](https://testnet.bscscan.com/tx/0xce77881c59f7036367a9a789a3d4559c9607c14f4da5cbf9c44575c69ae5da2b), Jaunt address [funded](https://testnet.bscscan.com/tx/0x0fc79c2993a677107f5a443219d7608da3cb1ab930bb832711e738b4ca2e5eef) (simulator in place of NEAR Intents), invoice [paid by the executor](https://testnet.bscscan.com/tx/0x0181d233003b4f05f049c9435945d61a536ffef70c4012b4b9a1afa5f175f9f4), receipt proven on chain, a second payer [reclaimed through the relay](https://testnet.bscscan.com/tx/0x9dac5baefd946f965af0c9e4389a8cb3bdcf012e6ca032712f675750f22db9f8). Rerun: `scripts/testnet-smoke.mts` |
+| Hosted testnet demo | Pending (hosting) |
 | BNB Smart Chain mainnet deployment | Pending, after testnet |
 | First real payment from shielded ZEC | Pending; its hashes will be listed here and on the proof page |
 | Landing page | In design |
