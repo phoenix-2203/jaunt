@@ -1,0 +1,30 @@
+# Render blueprint for the testnet executor. New > Blueprint > pick this repo.
+# Secrets marked sync: false are typed into Render's dashboard, never committed.
+services:
+  - type: web
+    name: jaunt-executor-testnet
+    runtime: docker
+    dockerfilePath: ./executor/Dockerfile
+    dockerContext: .
+    plan: starter # a disk needs a paid plan; on free, waiting payments are re-sent when payers reopen the page
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: CHAIN_ID
+        value: "97"
+      - key: RPC_URL
+        value: https://bsc-testnet-rpc.publicnode.com
+      - key: FACTORY_ADDRESS
+        sync: false
+      - key: INVOICE_BOOK
+        sync: false
+      - key: EXECUTOR_PRIVATE_KEY
+        sync: false
+      - key: POLL_MS
+        value: "6000"
+      - key: MIN_RELAY_TIP
+        value: "10000000000000000"
+    disk:
+      name: intents
+      mountPath: /data
+      sizeGB: 1

@@ -1,0 +1,9 @@
+**/node_modules
+**/.next
+contracts/artifacts
+contracts/cache
+contracts/ignition/deployments
+.e2e
+.secrets
+.git
+**/.env*
