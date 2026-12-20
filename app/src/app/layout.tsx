@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource-variable/instrument-sans/wght.css";
+import "@fontsource-variable/mona-sans/standard.css";
 import "@fontsource-variable/martian-mono";
 import "../styles/tokens.css";
 import "./globals.css";

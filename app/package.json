@@ -11,8 +11,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@fontsource-variable/instrument-sans": "^5.3.1",
     "@fontsource-variable/martian-mono": "^5.3.1",
+    "@fontsource-variable/mona-sans": "^5.3.1",
     "@jaunt/sdk": "0.1.0",
     "@noir-wallet/sdk": "2.1.0",
     "next": "^16.5.3",
