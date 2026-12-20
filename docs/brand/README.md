@@ -36,3 +36,12 @@ Instrument Sans 700 for the name and headlines; Martian Mono for numbers and boa
 - Don't colour the top flap green, or both flaps the same colour in two-colour use.
 - Don't close the hinge gap or rotate the chevron; it always points right.
 - Don't put the mark on yellow: BNB Chain and Zcash both own it.
+
+## Covers
+
+| File | Use |
+|---|---|
+| `cover-1200x630.png` (also `app/public/og.png`) | Link previews on X, Telegram, Discord; HackQuest cover |
+| `youtube-thumbnail.png` | 1280 × 720 video thumbnail |
+
+Both are screenshots of the live board, made with real data. Retake them if the site's look changes.
