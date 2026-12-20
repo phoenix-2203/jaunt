@@ -6,6 +6,7 @@ import { LiveEyebrow } from "@/components/LiveEyebrow";
 import { Arrow } from "@/components/Arrow";
 import { RouteField } from "@/components/RouteField";
 import { Reveal } from "@/components/Reveal";
+import { Ticker } from "@/components/Ticker";
 import { getBoard } from "@/lib/board";
 import { CHAINS } from "@/lib/chains";
 import { RUNS, TESTS } from "@/data/proof";
@@ -37,6 +38,11 @@ export default async function Home() {
       <Reveal />
       {/* ── Hero: the live board is the product ── */}
       <section className="hero">
+        <div className="aurora" aria-hidden>
+          <span />
+          <span />
+          <span />
+        </div>
         <RouteField />
         <div className="frame">
           <LiveEyebrow initial={board?.quote} />
@@ -65,6 +71,7 @@ export default async function Home() {
           </ul>
         </div>
       </section>
+      <Ticker rows={board?.rows ?? []} quote={board?.quote} />
 
       {/* ── Problem ── */}
       <section className="band">
