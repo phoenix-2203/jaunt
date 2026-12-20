@@ -190,10 +190,10 @@ export function Bento({ zec }: { zec: string }) {
   const [open, setOpen] = useState<string>();
   return (
     <div className="bento">
-      {CARDS.map((c) => {
+      {CARDS.map((c, i) => {
         const isOpen = open === c.id;
         return (
-          <article key={c.id} className={`bento-card span-${c.span}${isOpen ? " open" : ""}`} id={`card-${c.id}`}>
+          <article key={c.id} className={`bento-card span-${c.span}${isOpen ? " open" : ""}`} id={`card-${c.id}`} data-reveal style={{ ["--i" as string]: i % 3 }}>
             <p className="run">
               <b>{c.title}</b> {c.run}
             </p>

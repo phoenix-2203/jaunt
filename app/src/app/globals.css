@@ -86,15 +86,39 @@ summary { cursor: pointer; color: var(--text-secondary); }
 /* ── Landing: chapters ───────────────────────────────────── */
 .landing > section { padding-block: var(--section-gap); }
 .landing > section > .frame { border-inline: var(--hairline) dashed var(--rule); }
-.landing .band { background: var(--bg-band); border-block: var(--hairline) solid var(--border); }
-.landing .hero { padding-top: var(--space-48); }
-.landing .dark { background: var(--dark-band); color: var(--dark-band-text); }
+.landing .band { border-block: var(--hairline) solid var(--border);
+  background:
+    radial-gradient(50% 70% at 0% 0%, var(--band-glow-a), transparent 70%),
+    radial-gradient(45% 70% at 100% 100%, var(--band-glow-b), transparent 70%),
+    var(--bg-band); }
+.landing .hero { padding-top: var(--space-48); position: relative; overflow: hidden; isolation: isolate;
+  background:
+    radial-gradient(60% 55% at 4% 18%, var(--glow-zec), transparent 70%),
+    radial-gradient(55% 60% at 100% 8%, var(--glow-paid), transparent 70%),
+    radial-gradient(70% 60% at 55% 105%, var(--glow-live), transparent 70%),
+    var(--bg); }
+.landing .hero > .frame { position: relative; }
+.route-field { position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  mask-image: linear-gradient(to bottom, black 0%, black 60%, transparent 100%), linear-gradient(to right, transparent 0%, transparent 35%, black 70%);
+  mask-composite: intersect; -webkit-mask-composite: source-in; }
+.route-field svg, .route-field canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.route-field path { fill: none; stroke: var(--route-line); stroke-width: var(--hairline); stroke-dasharray: 2 6; }
+.route-field canvas { opacity: 0; }
+.route-field canvas.on { opacity: 1; }
+.landing .dark { position: relative; overflow: hidden; isolation: isolate; background: var(--dark-band); color: var(--dark-band-text); }
+.landing .dark::before { content: ""; position: absolute; inset: -20%; z-index: -1;
+  background:
+    radial-gradient(35% 45% at 20% 30%, var(--dark-glow-a), transparent 70%),
+    radial-gradient(40% 50% at 80% 70%, var(--dark-glow-b), transparent 70%); }
+.landing .dark::after { content: ""; position: absolute; inset-inline: 0; top: 0; height: var(--hairline); background: linear-gradient(90deg, transparent, var(--paid), var(--live), transparent); opacity: 0.7; }
 .landing .dark > .frame { border-color: var(--dark-band-rule); }
 .landing .dark .statement { color: var(--dark-band-heading); }
 .landing .dark .statement span { color: var(--board-muted); }
 .landing .dark a { color: var(--dark-band-link); }
 .landing .dark code { background: var(--board-cell); color: var(--board-cell-ink); padding: var(--space-2) var(--space-6); border-radius: var(--radius-xs); }
-.landing .cta { background: var(--cta-band); color: var(--cta-band-text); }
+.landing .cta { position: relative; overflow: hidden; isolation: isolate; background: var(--cta-band); color: var(--cta-band-text); }
+.landing .cta::before { content: ""; position: absolute; inset: -40% -10%; z-index: -1;
+  background: radial-gradient(40% 60% at 85% 50%, var(--cta-glow), transparent 70%), radial-gradient(35% 55% at 10% 90%, var(--glow-zec), transparent 70%); }
 .landing .cta .statement { color: var(--cta-band-text); }
 .landing .cta .statement span { color: inherit; opacity: 0.72; }
 
@@ -111,6 +135,7 @@ summary { cursor: pointer; color: var(--text-secondary); }
 /* Headings */
 .display { max-width: var(--measure-display); font-weight: var(--w-display); }
 .paid-text { color: var(--paid-text); }
+.display .paid-text { color: var(--paid-display); }
 .statement { font-size: var(--t-h2); line-height: var(--t-h2-lh); letter-spacing: var(--t-h2-tr); font-weight: var(--w-display); max-width: 30ch; margin-bottom: var(--space-40); }
 .statement span { color: var(--text-tertiary); }
 .lead { font-size: var(--t-lead); line-height: var(--t-lead-lh); letter-spacing: var(--t-lead-tr); color: var(--text-secondary); max-width: var(--measure-body); margin: 0; }
@@ -239,7 +264,7 @@ summary { cursor: pointer; color: var(--text-secondary); }
 .notes li:target { color: var(--heading); }
 
 /* ── The departure board (signature visual; server-rendered, so it shows without script) ── */
-.board { background: var(--board); border: var(--hairline) solid var(--board-edge); border-radius: var(--radius-lg); padding: var(--space-20) var(--space-20) var(--space-16); color: var(--board-cell-ink); box-shadow: var(--shadow-xl); }
+.board { position: relative; background: linear-gradient(180deg, var(--board-top), var(--board)); border: var(--hairline) solid var(--board-edge); border-radius: var(--radius-lg); padding: var(--space-20) var(--space-20) var(--space-16); color: var(--board-cell-ink); box-shadow: var(--shadow-xl), 0 0 var(--space-80) calc(var(--space-8) * -1) var(--board-glow); }
 .board-head, .board-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto var(--status-w); gap: var(--space-16); align-items: center; }
 .board-head { font-family: var(--font-mono); font-size: var(--t-caption); color: var(--board-muted); padding: 0 var(--space-4) var(--space-8); }
 .board-head span:nth-child(1), .board-head span:nth-child(4) { width: calc(3 * var(--flap-w) + 2 * var(--flap-gap)); }
@@ -369,6 +394,12 @@ pre.code { white-space: pre; overflow-x: auto; overflow-wrap: normal; font-size:
   .stats-indicator { transition: transform var(--dur-in) var(--ease); }
   .pulse { animation: pulse var(--dur-pulse) var(--ease) infinite; }
   .flap.flipping { animation: flip var(--dur-out) var(--ease); }
+  html.js [data-reveal] { transition: opacity var(--dur-reveal) var(--ease), transform var(--dur-reveal) var(--ease); transition-delay: calc(var(--i, 0) * var(--stagger)); }
+  html.js [data-reveal]:not(.in) { opacity: 0; transform: translateY(var(--rise)); }
+  .route-field canvas { transition: opacity var(--dur-reveal) var(--ease); }
+  .landing .dark::before { animation: drift var(--dur-drift) var(--ease) infinite alternate; }
+  .landing .cta::before { animation: drift var(--dur-drift) var(--ease) infinite alternate-reverse; }
+  @keyframes drift { from { transform: translate3d(-4%, -3%, 0) scale(1); } to { transform: translate3d(4%, 3%, 0) scale(1.08); } }
   @keyframes rise { from { opacity: 0; transform: translateY(var(--space-8)); } to { opacity: 1; transform: none; } }
   @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 var(--space-4) var(--paid-wash); } 50% { box-shadow: 0 0 0 var(--space-2) var(--paid-wash); } }
   @keyframes flip { 0% { transform: rotateX(0); } 50% { transform: rotateX(90deg); } 100% { transform: rotateX(0); } }

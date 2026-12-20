@@ -4,6 +4,8 @@ import { Bento } from "@/components/Bento";
 import { Stats } from "@/components/Stats";
 import { LiveEyebrow } from "@/components/LiveEyebrow";
 import { Arrow } from "@/components/Arrow";
+import { RouteField } from "@/components/RouteField";
+import { Reveal } from "@/components/Reveal";
 import { getBoard } from "@/lib/board";
 import { CHAINS } from "@/lib/chains";
 import { RUNS, TESTS } from "@/data/proof";
@@ -32,8 +34,10 @@ export default async function Home() {
   const run = RUNS[0];
   return (
     <main className="landing">
+      <Reveal />
       {/* ── Hero: the live board is the product ── */}
       <section className="hero">
+        <RouteField />
         <div className="frame">
           <LiveEyebrow initial={board?.quote} />
           <h1 className="display">
@@ -65,7 +69,7 @@ export default async function Home() {
       {/* ── Problem ── */}
       <section className="band">
         <div className="frame split">
-          <h2 className="statement">
+          <h2 className="statement" data-reveal>
             Paying from the shielded pool today means leaving it. <span>Unshield, pay from an EVM wallet, and that wallet is tied to the payment for good.</span>
           </h2>
           <div>
@@ -73,7 +77,7 @@ export default async function Home() {
               Say you hold shielded ZEC and a designer invoices you 25 USDT on BNB Chain. Swapping straight to their address is better than unshielding, but then nothing says
               which invoice it settled, nothing gets the money back if it lands late, and the merchant matches payments by hand.
             </p>
-            <dl className="facts">
+            <dl className="facts" data-reveal>
               <div>
                 <dt>4.94M</dt>
                 <dd>
@@ -103,31 +107,31 @@ export default async function Home() {
       {/* ── How it works ── */}
       <section id="how">
         <div className="frame">
-          <h2 className="statement">
+          <h2 className="statement" data-reveal>
             Five steps from the shielded pool to a paid invoice. <span>Each one names the piece that does it.</span>
           </h2>
           <ol className="steps">
-            <li>
+            <li data-reveal style={{ ["--i" as string]: 0 }}>
               <b>Invoice</b>
               <span>The merchant creates it on BNB Chain. Only a hash of the note goes on chain.</span>
               <em>InvoiceBook · BNB Chain</em>
             </li>
-            <li>
+            <li data-reveal style={{ ["--i" as string]: 1 }}>
               <b>Pay code</b>
               <span>Made in the payer's browser: one key gets the money back, one proves the payment.</span>
               <em>Jaunt SDK · browser</em>
             </li>
-            <li>
+            <li data-reveal style={{ ["--i" as string]: 2 }}>
               <b>Jaunt address</b>
               <span>Computed from the exact invoice and the payer's key. It can only pay that invoice.</span>
               <em>JauntFactory · CREATE2</em>
             </li>
-            <li>
+            <li data-reveal style={{ ["--i" as string]: 3 }}>
               <b>Exact ZEC</b>
               <span>Noir sends from shielded funds; NEAR Intents delivers the invoice plus a 0.02 tip.</span>
               <em>Noir Wallet · NEAR Intents 1Click</em>
             </li>
-            <li>
+            <li data-reveal style={{ ["--i" as string]: 4 }}>
               <b>Paid, provably</b>
               <span>An executor runs it and keeps the tip. The pay code later proves who paid.</span>
               <em>Executor · verifyReceipt</em>
@@ -139,7 +143,7 @@ export default async function Home() {
       {/* ── The product, as mocks ── */}
       <section className="band">
         <div className="frame">
-          <h2 className="statement">
+          <h2 className="statement" data-reveal>
             Everything a private payment needs. <span>Open any card for the details.</span>
           </h2>
           <Bento zec={zec} />
@@ -149,10 +153,10 @@ export default async function Home() {
       {/* ── Who ── */}
       <section>
         <div className="frame split">
-          <h2 className="statement">
+          <h2 className="statement" data-reveal>
             For anyone who holds ZEC and owes USDT. <span>And for anyone who'd like to be paid by them.</span>
           </h2>
-          <ul className="who">
+          <ul className="who" data-reveal>
             <li>
               <b>Freelancers and agencies.</b> Invoice in USDT on BNB Chain and take payment from private clients without asking them to unshield.
             </li>
@@ -175,10 +179,10 @@ export default async function Home() {
       {/* ── Compare ── */}
       <section className="band">
         <div className="frame">
-          <h2 className="statement">
+          <h2 className="statement" data-reveal>
             What changes, and what doesn't. <span>Including what Jaunt can't hide.</span>
           </h2>
-          <div className="table-wrap">
+          <div className="table-wrap" data-reveal>
             <table className="compare">
               <thead>
                 <tr>
@@ -235,7 +239,7 @@ export default async function Home() {
       {/* ── Proof: the dark chapter ── */}
       <section className="dark">
         <div className="frame">
-          <h2 className="statement">
+          <h2 className="statement" data-reveal>
             Don't take our word for it. <span>Every claim has a test you can run.</span>
           </h2>
           <Stats
@@ -246,7 +250,7 @@ export default async function Home() {
               { value: TESTS.axeChecks.toLocaleString("en-US"), unit: "accessibility checks", note: "light and dark, every page" },
             ]}
           />
-          <div className="proof-links">
+          <div className="proof-links" data-reveal>
             <p>
               Check every claim yourself: <code>./scripts/verify-claims.sh</code>
             </p>
@@ -279,11 +283,11 @@ export default async function Home() {
       {/* ── Routes for each audience ── */}
       <section>
         <div className="frame">
-          <h2 className="statement">
+          <h2 className="statement" data-reveal>
             Three ways in. <span>Pick the one that fits you.</span>
           </h2>
           <div className="routes">
-            <a className="route" href="/app">
+            <a className="route" data-reveal style={{ ["--i" as string]: 0 }} href="/app">
               <div className="route-mock" aria-hidden>
                 <span className="pill">Testnet</span>
                 <span className="mock-big">Create a demo invoice</span>
@@ -294,7 +298,7 @@ export default async function Home() {
                 Start the demo <Arrow />
               </span>
             </a>
-            <a className="route" href="/app">
+            <a className="route" data-reveal style={{ ["--i" as string]: 1 }} href="/app">
               <div className="route-mock" aria-hidden>
                 <span className="pill pill-paid">Noir</span>
                 <span className="mock-big">Pay with Noir</span>
@@ -305,7 +309,7 @@ export default async function Home() {
                 Create an invoice <Arrow />
               </span>
             </a>
-            <a className="route" href="/build">
+            <a className="route" data-reveal style={{ ["--i" as string]: 2 }} href="/build">
               <div className="route-mock code" aria-hidden>
                 <span>predictVault(factory, hash, action, key)</span>
                 <span>→ 0x3B08…D7eC</span>
@@ -322,10 +326,10 @@ export default async function Home() {
       {/* ── FAQ ── */}
       <section className="band">
         <div className="frame split">
-          <h2 className="statement">
+          <h2 className="statement" data-reveal>
             Fair questions. <span>Straight answers.</span>
           </h2>
-          <div className="faq">
+          <div className="faq" data-reveal>
             <details>
               <summary>Is the payment private?</summary>
               <p>
@@ -363,10 +367,10 @@ export default async function Home() {
       {/* ── CTA ── */}
       <section className="cta">
         <div className="frame cta-inner">
-          <h2 className="statement">
+          <h2 className="statement" data-reveal>
             Make an invoice and pay it. <span>Right now, on testnet.</span>
           </h2>
-          <div className="pair">
+          <div className="pair" data-reveal>
             <a className="btn primary big" href="/app">
               Start the demo <Arrow />
             </a>
