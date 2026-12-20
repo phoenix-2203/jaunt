@@ -31,7 +31,7 @@ export const TESTS = {
   node: 13,
   sdk: 9,
   fuzzRuns: 512,
-  axeChecks: 870,
+  axeChecks: 1916,
   command: "npm test --workspace contracts && npm test --workspace sdk",
   e2e: "./scripts/e2e-local.sh",
   rehearsal: "./scripts/e2e-rehearsal.sh",

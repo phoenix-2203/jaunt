@@ -91,6 +91,15 @@ export function CreateInvoice() {
 
   return (
     <div className="stack">
+      {!c.live && (
+        <section className="card">
+          <h2>No wallet? Try the testnet demo</h2>
+          <p>Jaunt's demo merchant creates the invoice for you on BNB testnet, so you can walk the whole payer flow with no wallet and no money.</p>
+          <button className="btn" disabled={Boolean(busy)} onClick={demo}>
+            {busy === "demo" ? "Creating on testnet…" : "Create a demo invoice"}
+          </button>
+        </section>
+      )}
       <section className="card">
         <div className="inline" role="radiogroup" aria-label="Network">
           {[mainnet, testnet].map((n) => (
@@ -140,15 +149,6 @@ export function CreateInvoice() {
         <p className="muted small">Creating an invoice is one transaction from your wallet. Gas on BNB Chain is a fraction of a cent.</p>
       </section>
 
-      {!c.live && (
-        <section className="card">
-          <h2>No wallet? Try the testnet demo</h2>
-          <p>Jaunt's demo merchant creates the invoice for you on BNB testnet, so you can walk the whole payer flow with no wallet and no money.</p>
-          <button className="btn" disabled={Boolean(busy)} onClick={demo}>
-            {busy === "demo" ? "Creating on testnet…" : "Create a demo invoice"}
-          </button>
-        </section>
-      )}
       {error && <p className="notice danger">{error}</p>}
       <MyInvoices />
     </div>
