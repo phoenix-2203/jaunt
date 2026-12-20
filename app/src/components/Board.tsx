@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { BoardRow } from "@/lib/board";
 
+const GLYPHS = "ABCDEFGHJKLMNPRSTUVWXYZ0123456789#.";
+
 type Rate = { usd: number; zecIn: string; zecInUsd?: string; usdtOut: string; seconds: number; at: string };
 
 /** One split-flap cell. When its character changes, it flips (skipped under reduced motion via CSS). */
@@ -14,7 +16,19 @@ function Flap({ ch, delay }: { ch: string; delay: number }) {
     if (first.current) {
       first.current = false;
       setShown(ch);
-      return;
+      // Boot: like a real board, each cell rattles through a few characters before it settles.
+      if (ch === " " || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const timers: ReturnType<typeof setTimeout>[] = [];
+      const spins = 3 + Math.floor(Math.random() * 4);
+      for (let k = 0; k <= spins; k++) {
+        timers.push(
+          setTimeout(() => {
+            setShown(k === spins ? ch : GLYPHS[Math.floor(Math.random() * GLYPHS.length)]);
+            setFlip(k !== spins);
+          }, delay + k * 70),
+        );
+      }
+      return () => timers.forEach(clearTimeout);
     }
     if (ch === shown) return;
     const t = setTimeout(() => {
@@ -33,13 +47,13 @@ function Flap({ ch, delay }: { ch: string; delay: number }) {
   );
 }
 
-function Cells({ text, width, label, col }: { text: string; width: number; label: string; col: string }) {
+function Cells({ text, width, label, col, at = 0 }: { text: string; width: number; label: string; col: string; at?: number }) {
   const padded = text.toUpperCase().padEnd(width, " ").slice(0, width);
   return (
     <>
       <span className={`cells c-${col}`} aria-hidden>
         {[...padded].map((c, i) => (
-          <Flap key={i} ch={c} delay={i * 35} />
+          <Flap key={i} ch={c} delay={at + i * 35} />
         ))}
       </span>
       <span className="sr-only">{label}</span>
@@ -99,10 +113,10 @@ export function Board({ initialRows = [], initialRate }: { initialRows?: BoardRo
       {list.map((r, i) => {
         const inner = (
           <>
-            <Cells col="from" text={r.from} width={3} label={`from ${r.from}`} />
-            <Cells col="to" text={r.to} width={13} label={`to ${r.to}`} />
-            <Cells col="amt" text={r.amount} width={7} label={`amount ${r.amount}`} />
-            <Cells col="eta" text={r.eta} width={3} label={r.eta ? `eta ${r.eta}` : "arrived"} />
+            <Cells col="from" text={r.from} width={3} label={`from ${r.from}`} at={i * 140} />
+            <Cells col="to" text={r.to} width={13} label={`to ${r.to}`} at={i * 140 + 100} />
+            <Cells col="amt" text={r.amount} width={7} label={`amount ${r.amount}`} at={i * 140 + 450} />
+            <Cells col="eta" text={r.eta} width={3} label={r.eta ? `eta ${r.eta}` : "arrived"} at={i * 140 + 650} />
             <span className={`status s-${r.status.toLowerCase()}`}>{r.status === "LIVE" ? "Live quote" : r.status === "PAID" ? "Paid" : r.status === "OPEN" ? "Open" : "Expired"}</span>
           </>
         );
