@@ -401,7 +401,7 @@ export function PayFlow({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
                   <button className="btn primary" disabled={busy === "quote" || !refundTo.trim()} onClick={getQuote}>
                     {busy === "quote" ? "Getting a live quote…" : "Get a live quote"}
                   </button>
-                  <p className="muted small">Using Zodl? Its CrossPay can pay a BNB Chain address directly: send exactly the amount above in USDT on BNB Chain to the Jaunt address.</p>
+                  <p className="muted small">Using Zodl? In CrossPay, choose USDT on BNB Chain, paste the Jaunt address, and enter exactly the amount above.</p>
                 </>
               )}
               {quote && !noirTx && <QuoteCard q={quote} />}
