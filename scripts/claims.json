@@ -1,0 +1,22 @@
+[
+  {"id": "C1", "claim": "Money sent to a Jaunt address can only do the one action the payer committed to; whoever runs it gets at most the capped tip.",
+   "tests": ["test_executeMakesOnlyCommittedCall", "test_vaultOnlyObeysFactory", "test_frontRunnerOnlyGetsTip", "test_surplusGoesToCallerUpToMaxTip", "test_spendMismatchReverts", "test_reentrancyBlocked"]},
+  {"id": "C2", "claim": "Until it runs, the payer can redirect the money with their pay code alone, and the signature can't be replayed or moved to another address.",
+   "tests": ["test_reclaimRedirectsFunds", "test_reclaimWrongSigReverts", "test_reclaimSigNotReplayable", "test_reclaimSigBoundToVault", "test_reclaimBlocksLaterExecute", "test_reclaimWithExpiredNextReverts"]},
+  {"id": "C3", "claim": "A payer with no BNB can reclaim: the relay submits it and keeps only the reclaim's own capped tip.",
+   "tests": ["relays a payer's signed reclaim and keeps only the capped tip"]},
+  {"id": "C4", "claim": "After the due date, money that never ran goes to the merchant, never stuck; the executor sweeps it.",
+   "tests": ["test_fallbackBeforeExpiryReverts", "test_fallbackAfter90Days", "stops retrying when the invoice was paid another way, and sweeps after expiry"]},
+  {"id": "C5", "claim": "No owner, admin, pause or upgrade, and Jaunt's contracts never hold anyone's money.",
+   "tests": ["test_noOwner", "invariant_noPooledFunds"]},
+  {"id": "C6", "claim": "Across random sequences of payments, reclaims and sweeps, money is never created or lost, no invoice is paid twice, and no approval is left behind.",
+   "tests": ["invariant_conservation", "invariant_invoicesPaidOnce", "invariant_merchantNeverOverpaidFromNothing", "invariant_noLingeringApprovals"]},
+  {"id": "C7", "claim": "On chain, a paid invoice shows only a receipt commitment; the payer can later prove they paid by signing with their pay code, and nobody else can.",
+   "tests": ["test_receiptCommitmentStored", "test_verifyReceiptAcceptsHolder", "test_verifyReceiptRejectsOthers", "test_verifyReceiptFalseWhenUnpaid", "a pay code's two derived keys pay, prove and decode end to end"]},
+  {"id": "C8", "claim": "The SDK predicts the same address, hashes and signatures as the contracts.",
+   "tests": ["hashAction, predictVault and receiptFor match the contracts", "a payment funded at the SDK-predicted address executes", "an SDK-signed reclaim is accepted"]},
+  {"id": "C9", "claim": "The executor only runs exact payments of unpaid invoices, sends one transaction at a time, and caps how many payments wait.",
+   "tests": ["refuses actions that aren't a matching invoice payment", "sends one execute transaction when two ticks overlap", "caps how many payments wait at once", "rejects a claimed vault that does not match the action and key"]},
+  {"id": "C10", "claim": "It works with the real BSC-USD token on a fork of BNB Smart Chain.",
+   "tests": ["test_fork_payInvoiceWithRealBscUsd", "test_fork_plainTransferWithReference"], "needs": "BSC_RPC_URL"}
+]
