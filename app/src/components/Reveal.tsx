@@ -18,7 +18,19 @@ export function Reveal() {
       { rootMargin: "0px 0px -8% 0px" },
     );
     els.forEach((el) => io.observe(el));
-    return () => io.disconnect();
+    // Cursor spotlight on cards: CSS reads --mx/--my.
+    const onMove = (e: PointerEvent) => {
+      const card = (e.target as HTMLElement | null)?.closest?.<HTMLElement>(".bento-card, .route");
+      if (!card) return;
+      const r = card.getBoundingClientRect();
+      card.style.setProperty("--mx", `${e.clientX - r.left}px`);
+      card.style.setProperty("--my", `${e.clientY - r.top}px`);
+    };
+    document.addEventListener("pointermove", onMove, { passive: true });
+    return () => {
+      io.disconnect();
+      document.removeEventListener("pointermove", onMove);
+    };
   }, []);
   return null;
 }
