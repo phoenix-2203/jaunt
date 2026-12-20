@@ -137,7 +137,7 @@ with sync_playwright() as p:
 
     # Accessibility (axe-core, WCAG 2 A/AA) and phone overflow on every page, light and dark.
     axe = os.path.join(os.path.dirname(__file__), "..", "node_modules", "axe-core", "axe.min.js")
-    pages = ["/", "/app", url.split("#")[0], url.split("#")[0].replace("/pay/", "/receipt/"), url.split("#")[0].replace("/pay/", "/reclaim/"), proof, "/proof"]
+    pages = ["/", "/app", url.split("#")[0], url.split("#")[0].replace("/pay/", "/receipt/"), url.split("#")[0].replace("/pay/", "/reclaim/"), proof, "/proof", "/build"]
     problems = []
     axe_checks = 0
     for scheme in ["light", "dark"]:
@@ -152,6 +152,9 @@ with sync_playwright() as p:
                     if sw > 375:
                         problems.append(f"{scheme} {path}: phone overflow {sw}px")
                     continue
+                # reveal everything that scroll-in animations would show, so axe checks it too
+                pa.evaluate("document.querySelectorAll('[data-reveal]').forEach(e => e.classList.add('in'))")
+                pa.wait_for_timeout(1200)
                 pa.add_script_tag(path=axe)
                 res = pa.evaluate("axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a','wcag2aa','wcag21aa']}})")
                 axe_checks += sum(len(x["nodes"]) for x in res["passes"])

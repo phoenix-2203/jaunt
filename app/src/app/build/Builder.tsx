@@ -88,7 +88,7 @@ export function Builder() {
     <div className="build-grid">
       <section className="stack">
         <div className="copy-wrap">
-          <pre className="code" aria-label="SDK example">
+          <pre className="code" aria-label="SDK example" tabIndex={0}>
             <code>{SNIPPET}</code>
           </pre>
           <button className="btn" onClick={copy}>
@@ -132,7 +132,7 @@ export function Builder() {
             <p className="small muted" style={{ marginTop: "var(--space-16)" }}>
               Quote request for NEAR Intents 1Click:
             </p>
-            <pre className="code">{JSON.stringify(body, null, 2)}</pre>
+            <pre className="code" aria-label="Quote request" tabIndex={0}>{JSON.stringify(body, null, 2)}</pre>
           </>
         )}
         <div className="pair" style={{ marginTop: "var(--space-16)" }}>
