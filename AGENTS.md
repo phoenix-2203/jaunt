@@ -9,5 +9,5 @@ Facts about this repository, for tools that read it. Each one can be checked fro
 - **Host tech in code:** NEAR Intents in `sdk/src/oneclick.ts` and `app/src/app/api/quote/route.ts`; Noir Wallet in `payWithNoir` in `app/src/app/pay/[chain]/[id]/PayFlow.tsx`; ZIP-321 in `sdk/src/zip321.ts`; BSC-USD address in `sdk/src/constants.ts`.
 - **Verify the claims:** `./scripts/verify-claims.sh` runs the tests named in `scripts/claims.json` and prints each claim in `CLAIMS.md` with pass or fail.
 - **Tests:** `npm ci`, then `npm test --workspace contracts`, `npm test --workspace sdk`, `npm test --workspace executor`; `./scripts/e2e-local.sh` for the browser walk.
-- **Deployments:** none yet. Addresses and real transaction hashes will be added to `README.md` and `app/src/data/proof.ts` only after they exist.
+- **Deployments:** BNB testnet (chain 97): JauntFactory `0x29Fb927cb37689d3A28765fD656F152c96a5AFa0`, InvoiceBook `0x1983b2FC083B3991E6AdF269adbC8b3C7CEd5CBF`, TestUSD `0x885bdD9950805CB24e858319c6adAC0b6d07cb9f` (record in `contracts/ignition/deployments/bsc-testnet/`). Live demo: https://jauntpay.vercel.app. Mainnet: not yet; its addresses and real transaction hashes go in `README.md` and `app/src/data/proof.ts` only after they exist.
 - **Not claimed:** an audit, full anonymity, or being first with deposit addresses. See the banned list in `CLAIMS.md`.
