@@ -277,7 +277,8 @@ summary { cursor: pointer; color: var(--text-secondary); }
 .rows dt { color: var(--text-tertiary); font-size: var(--t-small); }
 .rows dd { margin: 0; }
 .code { background: var(--board); color: var(--board-cell-ink); border-radius: var(--radius-md); padding: var(--space-12) var(--space-16); font-family: var(--font-mono); font-size: var(--t-small); overflow-wrap: anywhere; }
-pre.code { white-space: pre; overflow-x: auto; overflow-wrap: normal; line-height: 1.6; margin: 0; }
+pre.code { white-space: pre; overflow-x: auto; overflow-wrap: normal; font-size: var(--t-caption); line-height: 1.7; margin: 0; }
+.card > .eyebrow + h2 { margin-top: var(--space-8); }
 .tag { display: inline-block; font-size: var(--t-caption); font-weight: var(--w-semibold); padding: var(--space-2) var(--space-8); border-radius: var(--radius-pill); background: var(--bg-band); border: var(--hairline) solid var(--border); color: var(--text-secondary); }
 .tag.ok { background: var(--paid); color: var(--paid-on); border-color: transparent; }
 .tag.bad { background: var(--danger-wash); color: var(--danger); border-color: transparent; }
