@@ -18,8 +18,8 @@ function makeRoutes(): Route[] {
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const out: Route[] = [];
-  for (let i = 0; i < 16; i++) {
-    const y0 = 40 + (i / 15) * 520 + (rnd() - 0.5) * 40;
+  for (let i = 0; i < 22; i++) {
+    const y0 = 30 + (i / 21) * 540 + (rnd() - 0.5) * 40;
     const y1 = 90 + rnd() * 420;
     out.push([-20, y0, 320 + rnd() * 120, y0 + (rnd() - 0.5) * 260, 620 + rnd() * 120, y1 + (rnd() - 0.5) * 260, W + 20, y1]);
   }
@@ -58,7 +58,7 @@ export function RouteField() {
     const themeWatch = new MutationObserver(readColours);
     themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
-    const lights = ROUTES.map((_, i) => ({ route: i, t: Math.random(), speed: 0.0007 + Math.random() * 0.0009 }));
+    const lights = ROUTES.map((_, i) => ({ route: i, t: Math.random(), speed: 0.0011 + Math.random() * 0.0012 }));
     let raf = 0;
     let visible = true;
     let last = performance.now();
@@ -76,17 +76,17 @@ export function RouteField() {
       const dt = Math.min(now - last, 50);
       last = now;
       const sx = cv.width / W, sy = cv.height / H;
-      const lw = Math.max(1.5, cv.width / 700);
+      const lw = Math.max(2, cv.width / 520);
       ctx.clearRect(0, 0, cv.width, cv.height);
       ctx.lineCap = "round";
       for (const l of lights) {
         l.t += l.speed * (dt / 16);
         if (l.t > 1.15) {
           l.t = -0.15;
-          l.speed = 0.0007 + Math.random() * 0.0009;
+          l.speed = 0.0011 + Math.random() * 0.0012;
         }
         const r = ROUTES[l.route];
-        const tail = 0.14;
+        const tail = 0.24;
         const steps = 14;
         for (let k = 0; k < steps; k++) {
           const t0 = l.t - tail + (tail * k) / steps;
@@ -106,12 +106,12 @@ export function RouteField() {
         if (l.t > 0 && l.t < 1) {
           const [hx, hy] = at(r, l.t);
           const c = from.map((v, j) => Math.round(v + (to[j] - v) * l.t));
-          const g = ctx.createRadialGradient(hx * sx, hy * sy, 0, hx * sx, hy * sy, lw * 6);
+          const g = ctx.createRadialGradient(hx * sx, hy * sy, 0, hx * sx, hy * sy, lw * 9);
           g.addColorStop(0, `rgba(${c[0]},${c[1]},${c[2]},0.9)`);
           g.addColorStop(1, `rgba(${c[0]},${c[1]},${c[2]},0)`);
           ctx.fillStyle = g;
           ctx.beginPath();
-          ctx.arc(hx * sx, hy * sy, lw * 6, 0, Math.PI * 2);
+          ctx.arc(hx * sx, hy * sy, lw * 9, 0, Math.PI * 2);
           ctx.fill();
         }
       }
