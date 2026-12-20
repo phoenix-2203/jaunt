@@ -1,38 +1,38 @@
 /*
  * Jaunt design tokens. The only file with raw colours, sizes and curves.
- * Core ramps are generated in OKLCH (scripts-gen-tokens.py) so steps are perceptually even;
- * greys carry the brand's cool hue. Components use only the semantic tokens below.
+ * Core ramps are generated in OKLCH (scripts/gen-tokens.py) so steps are perceptually even;
+ * neutrals are petrol inks that gain colour as they darken. Components use only the semantic tokens below.
  */
 :root {
   /* ── Core ramps ─────────────────────────────────────────── */
-  --graphite-25: #f7fbfd;
-  --graphite-50: #f2f6f8;
-  --graphite-100: #e8ecee;
-  --graphite-150: #dde0e2;
-  --graphite-200: #cdd4d8;
-  --graphite-300: #b2b9bd;
-  --graphite-400: #969ca1;
-  --graphite-500: #7b8185;
-  --graphite-600: #61676b;
-  --graphite-700: #484e52;
-  --graphite-800: #31363a;
-  --graphite-900: #1d2226;
-  --graphite-950: #12171a;
-  --graphite-990: #080d10;
-  --green-25: #c8ffda;
-  --green-50: #c0ffd3;
-  --green-100: #b0ffc6;
-  --green-150: #9df8b6;
-  --green-200: #86eda5;
-  --green-300: #4fd57f;
-  --green-400: #0bb960;
-  --green-500: #1d9851;
-  --green-600: #227943;
-  --green-700: #215a35;
-  --green-800: #1d3d27;
-  --green-900: #17261b;
-  --green-950: #111813;
-  --green-990: #080e09;
+  --ink-25: #f2fcff;
+  --ink-50: #edf7fc;
+  --ink-100: #e3edf2;
+  --ink-150: #d8e1e6;
+  --ink-200: #c7d5dc;
+  --ink-300: #acbac1;
+  --ink-400: #909ea4;
+  --ink-500: #6e848f;
+  --ink-600: #546a74;
+  --ink-700: #3c515a;
+  --ink-800: #193a48;
+  --ink-900: #042632;
+  --ink-950: #001a28;
+  --ink-990: #000f1d;
+  --green-25: #beffcf;
+  --green-50: #b6ffc8;
+  --green-100: #a5ffba;
+  --green-150: #91fca9;
+  --green-200: #78f197;
+  --green-300: #34d96e;
+  --green-400: #0fba57;
+  --green-500: #21984b;
+  --green-600: #267840;
+  --green-700: #265a34;
+  --green-800: #223d28;
+  --green-900: #1b241d;
+  --green-950: #111812;
+  --green-990: #070e08;
   --blue-25: #eafbff;
   --blue-50: #e4f6ff;
   --blue-100: #d6ecff;
@@ -75,19 +75,20 @@
   --amber-900: #25211b;
   --amber-950: #191510;
   --amber-990: #0f0c06;
+
   --white: #ffffff;
 
   /* Alpha versions for washes, rings and shadows */
-  --graphite-990-a04: rgb(8 13 16 / 0.04);
-  --graphite-990-a08: rgb(8 13 16 / 0.08);
-  --graphite-990-a12: rgb(8 13 16 / 0.12);
-  --graphite-990-a24: rgb(8 13 16 / 0.24);
-  --graphite-990-a40: rgb(8 13 16 / 0.4);
+  --ink-990-a04: rgb(0 15 29 / 0.04);
+  --ink-990-a08: rgb(0 15 29 / 0.08);
+  --ink-990-a12: rgb(0 15 29 / 0.12);
+  --ink-990-a24: rgb(0 15 29 / 0.24);
+  --ink-990-a40: rgb(0 15 29 / 0.4);
   --white-a06: rgb(255 255 255 / 0.06);
   --white-a10: rgb(255 255 255 / 0.1);
   --white-a16: rgb(255 255 255 / 0.16);
-  --green-400-a12: rgb(11 185 96 / 0.12);
-  --green-400-a30: rgb(11 185 96 / 0.3);
+  --green-400-a12: rgb(15 186 87 / 0.12);
+  --green-400-a30: rgb(15 186 87 / 0.3);
   --blue-500-a30: rgb(71 116 237 / 0.3);
 
   /* ── Spacing: 4/8 px scale ───────────────────────────────── */
@@ -128,6 +129,10 @@
   --dur-out: 150ms;
   --dur-in: 300ms;
   --dur-pulse: 2400ms;
+  --dur-reveal: 800ms;
+  --stagger: 90ms;
+  --dur-drift: 22s;
+  --rise: 28px;
 
   /* ── Breakpoints (for reference; media queries use the same numbers): 640, 960, 1200 ── */
 }
@@ -139,102 +144,129 @@
 [data-theme="light"] {
   color-scheme: light;
   --bg: var(--white);
-  --bg-band: var(--graphite-25);
-  --bg-band-strong: var(--graphite-50);
+  --bg-band: var(--ink-25);
+  --bg-band-strong: var(--ink-50);
   --surface: var(--white);
-  --surface-sunken: var(--graphite-50);
-  --border: var(--graphite-100);
-  --border-strong: var(--graphite-200);
-  --rule: var(--graphite-100);
-  --heading: var(--graphite-990);
-  --text: var(--graphite-900);
-  --text-secondary: var(--graphite-700);
-  --text-tertiary: var(--graphite-600);
+  --surface-sunken: var(--ink-50);
+  --border: var(--ink-100);
+  --border-strong: var(--ink-200);
+  --rule: var(--ink-100);
+  --heading: var(--ink-990);
+  --text: var(--ink-900);
+  --text-secondary: var(--ink-700);
+  --text-tertiary: var(--ink-600);
   --link: var(--blue-600);
   --paid: var(--green-400); /* fill */
   --paid-text: var(--green-600); /* text on light */
-  --paid-on: var(--graphite-990); /* text on a paid fill */
+  --paid-display: var(--green-500); /* display sizes only: 3.6:1, large text */
+  --paid-on: var(--ink-990); /* text on a paid fill */
   --paid-wash: var(--green-400-a12);
   --live: var(--blue-600);
   --live-on: var(--white);
   --danger: var(--red-600); --danger-wash: var(--red-25);
   --warn-text: var(--amber-800); --warn-wash: var(--amber-50);
-  --action-solid-bg: var(--graphite-990); --action-solid-bg-hover: var(--graphite-800); --action-solid-text: var(--white);
-  --action-quiet-bg: transparent; --action-quiet-bg-hover: var(--graphite-50); --action-quiet-border: var(--graphite-200); --action-quiet-text: var(--graphite-990);
+  --action-solid-bg: var(--ink-990); --action-solid-bg-hover: var(--ink-800); --action-solid-text: var(--white);
+  --action-quiet-bg: transparent; --action-quiet-bg-hover: var(--ink-50); --action-quiet-border: var(--ink-200); --action-quiet-text: var(--ink-990);
   --focus-ring: var(--blue-500-a30);
   /* the board is always dark, in both modes */
-  --board: var(--graphite-950);
-  --board-cell: var(--graphite-900);
-  --board-cell-ink: var(--graphite-25);
-  --board-muted: var(--graphite-400);
+  --board: var(--ink-950);
+  --board-top: var(--ink-900);
+  --board-cell: var(--ink-900);
+  --board-cell-ink: var(--ink-25);
+  --board-muted: var(--ink-400);
   --board-rule: var(--white-a10);
   --board-hover: var(--white-a06);
-  --board-seam: var(--graphite-990-a40);
+  --board-seam: var(--ink-990-a40);
   --board-edge: var(--board);
   --qr-bg: var(--white);
-  --dark-band: var(--graphite-950);
-  --dark-band-text: var(--graphite-200);
-  --dark-band-heading: var(--graphite-25);
-  --dark-band-dim: var(--graphite-500);
+  --dark-band: var(--ink-950);
+  --dark-band-text: var(--ink-200);
+  --dark-band-heading: var(--ink-25);
+  --dark-band-dim: var(--ink-500);
   --dark-band-rule: var(--white-a10);
   --dark-band-link: var(--blue-300);
   --cta-band: color-mix(in oklab, var(--green-50) 45%, var(--white));
   --cta-band-text: var(--green-900);
-  /* elevation: close + wide layers, tinted with the brand's darkest graphite */
-  --shadow-xs: 0 1px 1px var(--graphite-990-a04), 0 1px 3px var(--graphite-990-a04);
-  --shadow-sm: 0 1px 2px var(--graphite-990-a08), 0 3px 8px -2px var(--graphite-990-a08);
-  --shadow-md: 0 2px 4px var(--graphite-990-a08), 0 12px 24px -8px var(--graphite-990-a12);
-  --shadow-lg: 0 3px 6px var(--graphite-990-a08), 0 24px 48px -16px var(--graphite-990-a24);
-  --shadow-xl: 0 4px 8px var(--graphite-990-a08), 0 40px 80px -24px var(--graphite-990-a40);
+  /* alive layers: the hero's route field, glows behind bands */
+  --zec: var(--amber-300);
+  --route-line: color-mix(in oklab, var(--ink-500) 22%, transparent);
+  --glow-zec: color-mix(in oklab, var(--amber-200) 55%, transparent);
+  --glow-paid: color-mix(in oklab, var(--green-200) 60%, transparent);
+  --glow-live: color-mix(in oklab, var(--blue-150) 70%, transparent);
+  --band-glow-a: color-mix(in oklab, var(--green-100) 50%, transparent);
+  --band-glow-b: color-mix(in oklab, var(--blue-100) 55%, transparent);
+  --dark-glow-a: color-mix(in oklab, var(--green-400) 26%, transparent);
+  --dark-glow-b: color-mix(in oklab, var(--blue-500) 30%, transparent);
+  --board-glow: color-mix(in oklab, var(--green-400) 18%, transparent);
+  --cta-glow: color-mix(in oklab, var(--green-200) 70%, transparent);
+  /* elevation: close + wide layers, tinted with the brand's darkest ink */
+  --shadow-xs: 0 1px 1px var(--ink-990-a04), 0 1px 3px var(--ink-990-a04);
+  --shadow-sm: 0 1px 2px var(--ink-990-a08), 0 3px 8px -2px var(--ink-990-a08);
+  --shadow-md: 0 2px 4px var(--ink-990-a08), 0 12px 24px -8px var(--ink-990-a12);
+  --shadow-lg: 0 3px 6px var(--ink-990-a08), 0 24px 48px -16px var(--ink-990-a24);
+  --shadow-xl: 0 4px 8px var(--ink-990-a08), 0 40px 80px -24px var(--ink-990-a40);
 }
 
 /* ── Semantic tokens, dark: same names, other core steps ───── */
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: var(--graphite-990);
-  --bg-band: var(--graphite-950);
-  --bg-band-strong: var(--graphite-900);
-  --surface: var(--graphite-950);
-  --surface-sunken: var(--graphite-900);
-  --border: var(--graphite-800);
-  --border-strong: var(--graphite-700);
-  --rule: var(--graphite-900);
-  --heading: var(--graphite-25);
-  --text: var(--graphite-100);
-  --text-secondary: var(--graphite-300);
-  --text-tertiary: var(--graphite-400);
+  --bg: var(--ink-990);
+  --bg-band: var(--ink-950);
+  --bg-band-strong: var(--ink-900);
+  --surface: var(--ink-950);
+  --surface-sunken: var(--ink-900);
+  --border: var(--ink-800);
+  --border-strong: var(--ink-700);
+  --rule: var(--ink-900);
+  --heading: var(--ink-25);
+  --text: var(--ink-100);
+  --text-secondary: var(--ink-300);
+  --text-tertiary: var(--ink-400);
   --link: var(--blue-300);
   --paid: var(--green-400);
   --paid-text: var(--green-300);
-  --paid-on: var(--graphite-990);
+  --paid-display: var(--green-300);
+  --paid-on: var(--ink-990);
   --paid-wash: var(--green-400-a12);
   --live: var(--blue-400);
-  --live-on: var(--graphite-990);
+  --live-on: var(--ink-990);
   --danger: var(--red-300); --danger-wash: var(--red-950);
   --warn-text: var(--amber-200); --warn-wash: var(--amber-950);
-  --action-solid-bg: var(--graphite-25); --action-solid-bg-hover: var(--graphite-200); --action-solid-text: var(--graphite-990);
-  --action-quiet-bg: transparent; --action-quiet-bg-hover: var(--graphite-900); --action-quiet-border: var(--graphite-700); --action-quiet-text: var(--graphite-25);
+  --action-solid-bg: var(--ink-25); --action-solid-bg-hover: var(--ink-200); --action-solid-text: var(--ink-990);
+  --action-quiet-bg: transparent; --action-quiet-bg-hover: var(--ink-900); --action-quiet-border: var(--ink-700); --action-quiet-text: var(--ink-25);
   --focus-ring: var(--blue-500-a30);
-  --board: var(--graphite-950);
-  --board-cell: var(--graphite-900);
-  --board-cell-ink: var(--graphite-25);
-  --board-muted: var(--graphite-400);
+  --board: var(--ink-950);
+  --board-top: var(--ink-900);
+  --board-cell: var(--ink-900);
+  --board-cell-ink: var(--ink-25);
+  --board-muted: var(--ink-400);
   --board-rule: var(--white-a10);
   --board-hover: var(--white-a06);
-  --board-seam: var(--graphite-990-a40);
+  --board-seam: var(--ink-990-a40);
   --qr-bg: var(--white);
   --board-edge: var(--white-a10);
-  --dark-band: var(--graphite-950);
-  --dark-band-text: var(--graphite-200);
-  --dark-band-heading: var(--graphite-25);
-  --dark-band-dim: var(--graphite-500);
+  --dark-band: var(--ink-950);
+  --dark-band-text: var(--ink-200);
+  --dark-band-heading: var(--ink-25);
+  --dark-band-dim: var(--ink-500);
   --dark-band-rule: var(--white-a10);
   --dark-band-link: var(--blue-300);
-  --cta-band: var(--graphite-900);
-  --cta-band-text: var(--graphite-25);
-  --shadow-xs: 0 1px 1px var(--graphite-990-a24), 0 1px 3px var(--graphite-990-a24);
-  --shadow-sm: 0 1px 2px var(--graphite-990-a24), 0 3px 8px -2px var(--graphite-990-a40);
-  --shadow-md: 0 2px 4px var(--graphite-990-a24), 0 12px 24px -8px var(--graphite-990-a40);
-  --shadow-lg: 0 3px 6px var(--graphite-990-a24), 0 24px 48px -16px var(--graphite-990-a40);
-  --shadow-xl: 0 4px 8px var(--graphite-990-a24), 0 40px 80px -24px var(--graphite-990-a40);
+  --cta-band: var(--ink-950);
+  --cta-band-text: var(--ink-25);
+  --zec: var(--amber-300);
+  --route-line: color-mix(in oklab, var(--ink-300) 16%, transparent);
+  --glow-zec: color-mix(in oklab, var(--amber-400) 22%, transparent);
+  --glow-paid: color-mix(in oklab, var(--green-400) 22%, transparent);
+  --glow-live: color-mix(in oklab, var(--blue-500) 26%, transparent);
+  --band-glow-a: color-mix(in oklab, var(--green-500) 12%, transparent);
+  --band-glow-b: color-mix(in oklab, var(--blue-600) 16%, transparent);
+  --dark-glow-a: color-mix(in oklab, var(--green-400) 22%, transparent);
+  --dark-glow-b: color-mix(in oklab, var(--blue-500) 26%, transparent);
+  --board-glow: color-mix(in oklab, var(--green-400) 22%, transparent);
+  --cta-glow: color-mix(in oklab, var(--green-500) 30%, transparent);
+  --shadow-xs: 0 1px 1px var(--ink-990-a24), 0 1px 3px var(--ink-990-a24);
+  --shadow-sm: 0 1px 2px var(--ink-990-a24), 0 3px 8px -2px var(--ink-990-a40);
+  --shadow-md: 0 2px 4px var(--ink-990-a24), 0 12px 24px -8px var(--ink-990-a40);
+  --shadow-lg: 0 3px 6px var(--ink-990-a24), 0 24px 48px -16px var(--ink-990-a40);
+  --shadow-xl: 0 4px 8px var(--ink-990-a24), 0 40px 80px -24px var(--ink-990-a40);
 }
