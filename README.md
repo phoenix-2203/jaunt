@@ -18,9 +18,9 @@ A merchant creates an invoice on BNB Chain and sends a link. The payer opens it,
 
 Jump to: [why](#the-problem) · [one payment's life](#one-payments-life) · [what's private](#whats-private-and-what-isnt) · [track requirements](#track-requirements) · [how it uses ZEC, NEAR and BNB](#how-it-uses-zcash-near-intents-noir-and-bnb-chain) · [verified](#what-has-been-verified) · [trust and limits](#trust-model-and-limits) · [run it](#run-it) · [status](#status)
 
-<a href="docs/img/pay-with-noir.png"><img src="docs/img/pay-with-noir.png" alt="Jaunt pay page: invoice #0 for 25 USDT on BNB Smart Chain, a saved pay code, Pay with Noir, and a tracker showing the swap, the Jaunt address and the on-chain payment" width="720"></a>
+<a href="https://jauntpay.vercel.app"><img src="docs/img/landing.png" alt="Jaunt's landing page: 'Shielded ZEC departs. BNB Chain invoice arrives paid.' above a live departure board showing a NEAR Intents quote for a 25 USDT invoice and three paid testnet invoices" width="760"></a>
 
-<sub>Mainnet rehearsal of the pay page with a live NEAR Intents quote and a stand-in Noir Wallet. Interim styling.</sub>
+<sub>The live site. The board shows a real NEAR Intents quote and the latest real invoices from the testnet contracts.</sub>
 
 ## The problem
 
@@ -56,6 +56,12 @@ sequenceDiagram
 ```
 
 If the swap fails, NEAR Intents refunds the ZEC. If the USDT lands but can't pay (the invoice was paid another way, say), the pay code sends it to any BNB Chain address through a relay, with no BNB needed. If nobody acts by the due date, it goes to the merchant as credit.
+
+## Screens
+
+| Paid, tracked step by step | Receipt proof checked on chain | Money back with the pay code |
+|---|---|---|
+| <img src="docs/img/paid.png" alt="Pay page after payment: invoice marked paid, tracker showing the Jaunt address funded and the invoice paid on chain" width="260"> | <img src="docs/img/proof-verified.png" alt="Proof page showing a valid payment proof, checked by InvoiceBook.verifyReceipt" width="260"> | <img src="docs/img/reclaimed.png" alt="Reclaim page confirming the money was sent back through the relay, with the transaction link" width="260"> |
 
 ## What's private and what isn't
 
@@ -173,7 +179,7 @@ To deploy and run it yourself on BNB testnet or mainnet, follow [docs/DEPLOY.md]
 | Hosted testnet demo | **Live**: [jauntpay.vercel.app](https://jauntpay.vercel.app), with the executor on its own server. Walked end to end in a browser on Dec 20, 2026: [swap simulated](https://testnet.bscscan.com/tx/0xe9fa76817655f57684a2fbfa49a010135e8c93dd9cdc432fde3eb4cb04665e81), invoice #2 paid by the executor, receipt proof valid, tampered proof rejected |
 | BNB Smart Chain mainnet deployment | Pending, after testnet |
 | First real payment from shielded ZEC | Pending; its hashes will be listed here and on the proof page |
-| Landing page | In design |
+| Landing page and brand | **Live**: departure-board design; logo kit in [docs/brand](docs/brand) |
 
 ## Roadmap (plan)
 
