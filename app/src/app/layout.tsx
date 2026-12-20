@@ -21,10 +21,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <header className="top">
           <a href="/" className="brand" aria-label="Jaunt home">
-            <svg width="30" height="20" viewBox="0 0 44 28" aria-hidden>
-              <path d="M6 22 Q22 -6 38 22" fill="none" stroke="currentColor" strokeWidth="4" />
-              <circle cx="6" cy="22" r="4.5" fill="var(--bg)" stroke="currentColor" strokeWidth="3" />
-              <circle cx="38" cy="22" r="5.5" fill="var(--accent)" />
+            <svg width="24" height="28" viewBox="7 5 33 38" aria-hidden>
+              <path d="M7 5 H23 L40 23 H24 Z" fill="currentColor" />
+              <path d="M24 25 H40 L23 43 H7 Z" fill="var(--paid)" />
             </svg>
             jaunt
           </a>
