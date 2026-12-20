@@ -1,0 +1,240 @@
+/*
+ * Jaunt design tokens. The only file with raw colours, sizes and curves.
+ * Core ramps are generated in OKLCH (scripts-gen-tokens.py) so steps are perceptually even;
+ * greys carry the brand's cool hue. Components use only the semantic tokens below.
+ */
+:root {
+  /* ── Core ramps ─────────────────────────────────────────── */
+  --graphite-25: #f7fbfd;
+  --graphite-50: #f2f6f8;
+  --graphite-100: #e8ecee;
+  --graphite-150: #dde0e2;
+  --graphite-200: #cdd4d8;
+  --graphite-300: #b2b9bd;
+  --graphite-400: #969ca1;
+  --graphite-500: #7b8185;
+  --graphite-600: #61676b;
+  --graphite-700: #484e52;
+  --graphite-800: #31363a;
+  --graphite-900: #1d2226;
+  --graphite-950: #12171a;
+  --graphite-990: #080d10;
+  --green-25: #c8ffda;
+  --green-50: #c0ffd3;
+  --green-100: #b0ffc6;
+  --green-150: #9df8b6;
+  --green-200: #86eda5;
+  --green-300: #4fd57f;
+  --green-400: #0bb960;
+  --green-500: #1d9851;
+  --green-600: #227943;
+  --green-700: #215a35;
+  --green-800: #1d3d27;
+  --green-900: #17261b;
+  --green-950: #111813;
+  --green-990: #080e09;
+  --blue-25: #eafbff;
+  --blue-50: #e4f6ff;
+  --blue-100: #d6ecff;
+  --blue-150: #c6e1ff;
+  --blue-200: #b4d3ff;
+  --blue-300: #8fb7ff;
+  --blue-400: #6899f5;
+  --blue-500: #427ae8;
+  --blue-600: #295fc7;
+  --blue-700: #1e4799;
+  --blue-800: #13316d;
+  --blue-900: #091f49;
+  --blue-950: #051433;
+  --blue-990: #020b21;
+  --red-25: #ffeee8;
+  --red-50: #ffe8e1;
+  --red-100: #ffdbd4;
+  --red-150: #ffcdc4;
+  --red-200: #ffbcb2;
+  --red-300: #fb988d;
+  --red-400: #ea7166;
+  --red-500: #d8463f;
+  --red-600: #b1312c;
+  --red-700: #872521;
+  --red-800: #601915;
+  --red-900: #3f0e0c;
+  --red-950: #2b0807;
+  --red-990: #1b0403;
+  --amber-25: #fff2ac;
+  --amber-50: #ffeda3;
+  --amber-100: #ffe292;
+  --amber-150: #ffd57d;
+  --amber-200: #ffc763;
+  --amber-300: #efa810;
+  --amber-400: #c88f23;
+  --amber-500: #a37729;
+  --amber-600: #80602b;
+  --amber-700: #5e4929;
+  --amber-800: #3e3424;
+  --amber-900: #25211b;
+  --amber-950: #191510;
+  --amber-990: #0f0c06;
+  --white: #ffffff;
+
+  /* Alpha versions for washes, rings and shadows */
+  --graphite-990-a04: rgb(8 13 16 / 0.04);
+  --graphite-990-a08: rgb(8 13 16 / 0.08);
+  --graphite-990-a12: rgb(8 13 16 / 0.12);
+  --graphite-990-a24: rgb(8 13 16 / 0.24);
+  --graphite-990-a40: rgb(8 13 16 / 0.4);
+  --white-a06: rgb(255 255 255 / 0.06);
+  --white-a10: rgb(255 255 255 / 0.1);
+  --white-a16: rgb(255 255 255 / 0.16);
+  --green-400-a12: rgb(11 185 96 / 0.12);
+  --green-400-a30: rgb(11 185 96 / 0.3);
+  --blue-500-a30: rgb(71 116 237 / 0.3);
+
+  /* ── Spacing: 4/8 px scale ───────────────────────────────── */
+  --space-2: 2px; --space-4: 4px; --space-6: 6px; --space-8: 8px; --space-12: 12px; --space-16: 16px;
+  --space-20: 20px; --space-24: 24px; --space-32: 32px; --space-40: 40px; --space-48: 48px; --space-56: 56px;
+  --space-64: 64px; --space-80: 80px; --space-96: 96px; --space-128: 128px;
+  --section-gap: var(--space-56);
+  --content-max: 1232px;
+  --gutter: var(--space-20);
+
+  /* ── Lines and component sizes ─────────────────────────── */
+  --hairline: 1px; --rule-strong: 2px; --ring: 3px;
+  --flap-w: 26px; --flap-h: 36px; --flap-gap: 3px; --t-flap: 18px;
+  --flap-w-sm: 19px; --flap-h-sm: 28px; --t-flap-sm: 14px;
+  --status-w: 136px; --qr: 180px; --control-h: 44px; --icon: 16px;
+  --facts-key: 132px; --rows-key: 144px;
+
+  /* ── Radii ───────────────────────────────────────────────── */
+  --radius-xs: 4px; --radius-sm: 6px; --radius-md: 10px; --radius-lg: 16px; --radius-pill: 999px;
+
+  /* ── Type ───────────────────────────────────────────────── */
+  --font-sans: "Instrument Sans Variable", system-ui, sans-serif;
+  --font-mono: "Martian Mono Variable", ui-monospace, monospace;
+  /* size / line height / tracking / weight */
+  --t-caption: 12px; --t-caption-lh: 1.4; --t-caption-tr: 0.02em;
+  --t-small: 14px; --t-small-lh: 1.45;
+  --t-body: 16px; --t-body-lh: 1.5;
+  --t-lead: 19px; --t-lead-lh: 1.45; --t-lead-tr: -0.005em;
+  --t-h3: 20px; --t-h3-lh: 1.25; --t-h3-tr: -0.01em;
+  --t-h2: clamp(28px, 2.2vw + 18px, 44px); --t-h2-lh: 1.1; --t-h2-tr: -0.022em;
+  --t-display: clamp(40px, 4.4vw + 22px, 76px); --t-display-lh: 1.03; --t-display-tr: -0.03em;
+  --t-stat: clamp(40px, 3vw + 24px, 64px);
+  --w-regular: 420; --w-medium: 500; --w-semibold: 560; --w-bold: 640; --w-display: 540;
+  --measure-display: 32ch; --measure-body: 62ch;
+
+  /* ── Motion: one curve, two speeds ──────────────────────── */
+  --ease: cubic-bezier(0.25, 1, 0.5, 1);
+  --dur-out: 150ms;
+  --dur-in: 300ms;
+  --dur-pulse: 2400ms;
+
+  /* ── Breakpoints (for reference; media queries use the same numbers): 640, 960, 1200 ── */
+}
+@media (min-width: 640px) { :root { --section-gap: var(--space-64); --gutter: var(--space-32); } }
+@media (min-width: 1200px) { :root { --section-gap: var(--space-96); --gutter: var(--space-40); } }
+
+/* ── Semantic tokens, light ──────────────────────────────── */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: var(--white);
+  --bg-band: var(--graphite-25);
+  --bg-band-strong: var(--graphite-50);
+  --surface: var(--white);
+  --surface-sunken: var(--graphite-50);
+  --border: var(--graphite-100);
+  --border-strong: var(--graphite-200);
+  --rule: var(--graphite-100);
+  --heading: var(--graphite-990);
+  --text: var(--graphite-900);
+  --text-secondary: var(--graphite-700);
+  --text-tertiary: var(--graphite-600);
+  --link: var(--blue-600);
+  --paid: var(--green-400); /* fill */
+  --paid-text: var(--green-600); /* text on light */
+  --paid-on: var(--graphite-990); /* text on a paid fill */
+  --paid-wash: var(--green-400-a12);
+  --live: var(--blue-600);
+  --live-on: var(--white);
+  --danger: var(--red-600); --danger-wash: var(--red-25);
+  --warn-text: var(--amber-800); --warn-wash: var(--amber-50);
+  --action-solid-bg: var(--graphite-990); --action-solid-bg-hover: var(--graphite-800); --action-solid-text: var(--white);
+  --action-quiet-bg: transparent; --action-quiet-bg-hover: var(--graphite-50); --action-quiet-border: var(--graphite-200); --action-quiet-text: var(--graphite-990);
+  --focus-ring: var(--blue-500-a30);
+  /* the board is always dark, in both modes */
+  --board: var(--graphite-950);
+  --board-cell: var(--graphite-900);
+  --board-cell-ink: var(--graphite-25);
+  --board-muted: var(--graphite-400);
+  --board-rule: var(--white-a10);
+  --board-hover: var(--white-a06);
+  --board-seam: var(--graphite-990-a40);
+  --board-edge: var(--board);
+  --qr-bg: var(--white);
+  --dark-band: var(--graphite-950);
+  --dark-band-text: var(--graphite-200);
+  --dark-band-heading: var(--graphite-25);
+  --dark-band-dim: var(--graphite-500);
+  --dark-band-rule: var(--white-a10);
+  --dark-band-link: var(--blue-300);
+  --cta-band: color-mix(in oklab, var(--green-50) 45%, var(--white));
+  --cta-band-text: var(--green-900);
+  /* elevation: close + wide layers, tinted with the brand's darkest graphite */
+  --shadow-xs: 0 1px 1px var(--graphite-990-a04), 0 1px 3px var(--graphite-990-a04);
+  --shadow-sm: 0 1px 2px var(--graphite-990-a08), 0 3px 8px -2px var(--graphite-990-a08);
+  --shadow-md: 0 2px 4px var(--graphite-990-a08), 0 12px 24px -8px var(--graphite-990-a12);
+  --shadow-lg: 0 3px 6px var(--graphite-990-a08), 0 24px 48px -16px var(--graphite-990-a24);
+  --shadow-xl: 0 4px 8px var(--graphite-990-a08), 0 40px 80px -24px var(--graphite-990-a40);
+}
+
+/* ── Semantic tokens, dark: same names, other core steps ───── */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: var(--graphite-990);
+  --bg-band: var(--graphite-950);
+  --bg-band-strong: var(--graphite-900);
+  --surface: var(--graphite-950);
+  --surface-sunken: var(--graphite-900);
+  --border: var(--graphite-800);
+  --border-strong: var(--graphite-700);
+  --rule: var(--graphite-900);
+  --heading: var(--graphite-25);
+  --text: var(--graphite-100);
+  --text-secondary: var(--graphite-300);
+  --text-tertiary: var(--graphite-400);
+  --link: var(--blue-300);
+  --paid: var(--green-400);
+  --paid-text: var(--green-300);
+  --paid-on: var(--graphite-990);
+  --paid-wash: var(--green-400-a12);
+  --live: var(--blue-400);
+  --live-on: var(--graphite-990);
+  --danger: var(--red-300); --danger-wash: var(--red-950);
+  --warn-text: var(--amber-200); --warn-wash: var(--amber-950);
+  --action-solid-bg: var(--graphite-25); --action-solid-bg-hover: var(--graphite-200); --action-solid-text: var(--graphite-990);
+  --action-quiet-bg: transparent; --action-quiet-bg-hover: var(--graphite-900); --action-quiet-border: var(--graphite-700); --action-quiet-text: var(--graphite-25);
+  --focus-ring: var(--blue-500-a30);
+  --board: var(--graphite-950);
+  --board-cell: var(--graphite-900);
+  --board-cell-ink: var(--graphite-25);
+  --board-muted: var(--graphite-400);
+  --board-rule: var(--white-a10);
+  --board-hover: var(--white-a06);
+  --board-seam: var(--graphite-990-a40);
+  --qr-bg: var(--white);
+  --board-edge: var(--white-a10);
+  --dark-band: var(--graphite-950);
+  --dark-band-text: var(--graphite-200);
+  --dark-band-heading: var(--graphite-25);
+  --dark-band-dim: var(--graphite-500);
+  --dark-band-rule: var(--white-a10);
+  --dark-band-link: var(--blue-300);
+  --cta-band: var(--graphite-900);
+  --cta-band-text: var(--graphite-25);
+  --shadow-xs: 0 1px 1px var(--graphite-990-a24), 0 1px 3px var(--graphite-990-a24);
+  --shadow-sm: 0 1px 2px var(--graphite-990-a24), 0 3px 8px -2px var(--graphite-990-a40);
+  --shadow-md: 0 2px 4px var(--graphite-990-a24), 0 12px 24px -8px var(--graphite-990-a40);
+  --shadow-lg: 0 3px 6px var(--graphite-990-a24), 0 24px 48px -16px var(--graphite-990-a40);
+  --shadow-xl: 0 4px 8px var(--graphite-990-a24), 0 40px 80px -24px var(--graphite-990-a40);
+}
