@@ -1,10 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource/instrument-sans/400.css";
-import "@fontsource/instrument-sans/500.css";
-import "@fontsource/instrument-sans/600.css";
-import "@fontsource/instrument-sans/700.css";
-import "@fontsource/martian-mono/500.css";
-import "@fontsource/martian-mono/600.css";
+import "@fontsource-variable/instrument-sans/wght.css";
+import "@fontsource-variable/martian-mono";
+import "../styles/tokens.css";
 import "./globals.css";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
@@ -23,8 +20,8 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#eef0ec" },
-    { media: "(prefers-color-scheme: dark)", color: "#0f1114" },
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#080d10" },
   ],
 };
 
@@ -39,6 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <header className="top">
+        <div className="top-inner">
           <a href="/" className="brand" aria-label="Jaunt home">
             <svg width="22" height="26" viewBox="7 5 33 38" aria-hidden>
               <path d="M7 5 H23 L40 23 H24 Z" fill="currentColor" />
@@ -49,17 +47,19 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <nav>
             <a href="/#how">How it works</a>
             <a href="/proof">Proof</a>
+            <a href="/build">Build</a>
             <a className="keep btn primary" href="/app">
               Create invoice
             </a>
             <ThemeToggle />
           </nav>
+        </div>
         </header>
         {children}
         <footer className="foot">
           <div className="wrap foot-inner">
             <div>
-              <a href="/" className="brand" aria-label="Jaunt home" style={{ fontSize: "1.1rem", marginBottom: "0.6rem", display: "inline-flex" }}>
+              <a href="/" className="brand brand-foot" aria-label="Jaunt home">
                 <svg width="18" height="21" viewBox="7 5 33 38" aria-hidden>
                   <path d="M7 5 H23 L40 23 H24 Z" fill="currentColor" />
                   <path d="M24 25 H40 L23 43 H7 Z" fill="var(--paid)" />
@@ -76,6 +76,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <a href="/app">Create invoice</a>
               <a href="/#how">How it works</a>
               <a href="/proof">Proof</a>
+              <a href="/build">Build with the SDK</a>
             </div>
             <div>
               <h4>Code</h4>
