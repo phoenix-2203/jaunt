@@ -19,6 +19,34 @@
   --ink-900: #042632;
   --ink-950: #001a28;
   --ink-990: #000f1d;
+  --obsidian-25: #f5fcf9;
+  --obsidian-50: #f0f7f4;
+  --obsidian-100: #e6edea;
+  --obsidian-150: #dbe1de;
+  --obsidian-200: #cdd5d1;
+  --obsidian-300: #b2b9b6;
+  --obsidian-400: #969d9a;
+  --obsidian-500: #7b827f;
+  --obsidian-600: #616865;
+  --obsidian-700: #484f4c;
+  --obsidian-800: #2f3834;
+  --obsidian-900: #1b2420;
+  --obsidian-950: #101815;
+  --obsidian-990: #070e0b;
+  --champagne-25: #fff7c8;
+  --champagne-50: #fff2c1;
+  --champagne-100: #ffe8b2;
+  --champagne-150: #f9dca2;
+  --champagne-200: #eece8f;
+  --champagne-300: #d5b26d;
+  --champagne-400: #b39760;
+  --champagne-500: #927d53;
+  --champagne-600: #736447;
+  --champagne-700: #554c3a;
+  --champagne-800: #39352d;
+  --champagne-900: #23211d;
+  --champagne-950: #181612;
+  --champagne-990: #0e0c08;
   --green-25: #beffcf;
   --green-50: #b6ffc8;
   --green-100: #a5ffba;
@@ -76,6 +104,8 @@
   --amber-950: #191510;
   --amber-990: #0f0c06;
 
+  --ivory: #f6f2e9;
+  --ivory-dim: #e4e0d6;
   --white: #ffffff;
 
   /* Alpha versions for washes, rings and shadows */
@@ -84,6 +114,9 @@
   --ink-990-a12: rgb(0 15 29 / 0.12);
   --ink-990-a24: rgb(0 15 29 / 0.24);
   --ink-990-a40: rgb(0 15 29 / 0.4);
+  --champagne-300-a24: rgb(213 178 109 / 0.24);
+  --obsidian-990-a40: rgb(7 14 11 / 0.4);
+  --obsidian-990-a60: rgb(7 14 11 / 0.6);
   --white-a06: rgb(255 255 255 / 0.06);
   --white-a10: rgb(255 255 255 / 0.1);
   --white-a16: rgb(255 255 255 / 0.16);
@@ -110,7 +143,8 @@
   --radius-xs: 4px; --radius-sm: 6px; --radius-md: 10px; --radius-lg: 16px; --radius-pill: 999px;
 
   /* ── Type ───────────────────────────────────────────────── */
-  --font-sans: "Instrument Sans Variable", system-ui, sans-serif;
+  --font-sans: "Mona Sans Variable", system-ui, sans-serif;
+  --stretch-display: 112%; --stretch-heading: 106%;
   --font-mono: "Martian Mono Variable", ui-monospace, monospace;
   /* size / line height / tracking / weight */
   --t-caption: 12px; --t-caption-lh: 1.4; --t-caption-tr: 0.02em;
@@ -132,7 +166,12 @@
   --dur-reveal: 800ms;
   --stagger: 90ms;
   --dur-drift: 22s;
+  --dur-aurora: 16s;
+  --blur-aurora: 70px;
+  --dur-ticker: 48s;
   --rise: 28px;
+  --spot: 360px;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 
   /* ── Breakpoints (for reference; media queries use the same numbers): 640, 960, 1200 ── */
 }
@@ -173,6 +212,7 @@
   --board-top: var(--ink-900);
   --board-cell: var(--ink-900);
   --board-cell-ink: var(--ink-25);
+  --board-live: var(--blue-300);
   --board-muted: var(--ink-400);
   --board-rule: var(--white-a10);
   --board-hover: var(--white-a06);
@@ -199,6 +239,11 @@
   --dark-glow-b: color-mix(in oklab, var(--blue-500) 30%, transparent);
   --board-glow: color-mix(in oklab, var(--green-400) 18%, transparent);
   --cta-glow: color-mix(in oklab, var(--green-200) 70%, transparent);
+  --aurora-a: var(--amber-200);
+  --aurora-b: var(--green-200);
+  --aurora-c: var(--blue-200);
+  --aurora-opacity: 0.55;
+  --grain-opacity: 0.05;
   /* elevation: close + wide layers, tinted with the brand's darkest ink */
   --shadow-xs: 0 1px 1px var(--ink-990-a04), 0 1px 3px var(--ink-990-a04);
   --shadow-sm: 0 1px 2px var(--ink-990-a08), 0 3px 8px -2px var(--ink-990-a08);
@@ -209,64 +254,71 @@
 
 /* ── Semantic tokens, dark: same names, other core steps ───── */
 [data-theme="dark"] {
+  /* Obsidian and ivory: near-black with a bottle-green cast, solid surfaces, champagne for ZEC */
   color-scheme: dark;
-  --bg: var(--ink-990);
-  --bg-band: var(--ink-950);
-  --bg-band-strong: var(--ink-900);
-  --surface: var(--ink-950);
-  --surface-sunken: var(--ink-900);
-  --border: var(--ink-800);
-  --border-strong: var(--ink-700);
-  --rule: var(--ink-900);
-  --heading: var(--ink-25);
-  --text: var(--ink-100);
-  --text-secondary: var(--ink-300);
-  --text-tertiary: var(--ink-400);
-  --link: var(--blue-300);
+  --bg: var(--obsidian-990);
+  --bg-band: var(--obsidian-950);
+  --bg-band-strong: var(--obsidian-900);
+  --surface: var(--obsidian-950);
+  --surface-sunken: var(--obsidian-900);
+  --border: var(--obsidian-800);
+  --border-strong: var(--obsidian-700);
+  --rule: var(--obsidian-900);
+  --heading: var(--ivory);
+  --text: var(--ivory-dim);
+  --text-secondary: var(--obsidian-300);
+  --text-tertiary: var(--obsidian-400);
+  --link: var(--champagne-200);
   --paid: var(--green-400);
   --paid-text: var(--green-300);
   --paid-display: var(--green-300);
-  --paid-on: var(--ink-990);
+  --paid-on: var(--obsidian-990);
   --paid-wash: var(--green-400-a12);
   --live: var(--blue-400);
-  --live-on: var(--ink-990);
+  --live-on: var(--obsidian-990);
   --danger: var(--red-300); --danger-wash: var(--red-950);
   --warn-text: var(--amber-200); --warn-wash: var(--amber-950);
-  --action-solid-bg: var(--ink-25); --action-solid-bg-hover: var(--ink-200); --action-solid-text: var(--ink-990);
-  --action-quiet-bg: transparent; --action-quiet-bg-hover: var(--ink-900); --action-quiet-border: var(--ink-700); --action-quiet-text: var(--ink-25);
-  --focus-ring: var(--blue-500-a30);
-  --board: var(--ink-950);
-  --board-top: var(--ink-900);
-  --board-cell: var(--ink-900);
-  --board-cell-ink: var(--ink-25);
-  --board-muted: var(--ink-400);
+  --action-solid-bg: var(--ivory); --action-solid-bg-hover: var(--white); --action-solid-text: var(--obsidian-990);
+  --action-quiet-bg: transparent; --action-quiet-bg-hover: var(--obsidian-900); --action-quiet-border: var(--obsidian-700); --action-quiet-text: var(--ivory);
+  --focus-ring: var(--champagne-300-a24);
+  --board: var(--obsidian-950);
+  --board-top: var(--obsidian-900);
+  --board-cell: var(--obsidian-900);
+  --board-cell-ink: var(--ivory);
+  --board-live: var(--blue-300);
+  --board-muted: var(--obsidian-400);
   --board-rule: var(--white-a10);
   --board-hover: var(--white-a06);
-  --board-seam: var(--ink-990-a40);
+  --board-seam: var(--obsidian-990-a60);
   --qr-bg: var(--white);
-  --board-edge: var(--white-a10);
-  --dark-band: var(--ink-950);
-  --dark-band-text: var(--ink-200);
-  --dark-band-heading: var(--ink-25);
-  --dark-band-dim: var(--ink-500);
+  --board-edge: var(--champagne-300-a24);
+  --dark-band: var(--obsidian-950);
+  --dark-band-text: var(--obsidian-200);
+  --dark-band-heading: var(--ivory);
+  --dark-band-dim: var(--obsidian-500);
   --dark-band-rule: var(--white-a10);
-  --dark-band-link: var(--blue-300);
-  --cta-band: var(--ink-950);
-  --cta-band-text: var(--ink-25);
-  --zec: var(--amber-300);
-  --route-line: color-mix(in oklab, var(--ink-300) 16%, transparent);
-  --glow-zec: color-mix(in oklab, var(--amber-400) 22%, transparent);
-  --glow-paid: color-mix(in oklab, var(--green-400) 22%, transparent);
-  --glow-live: color-mix(in oklab, var(--blue-500) 26%, transparent);
+  --dark-band-link: var(--champagne-200);
+  --cta-band: var(--obsidian-950);
+  --cta-band-text: var(--ivory);
+  --zec: var(--champagne-300);
+  --route-line: color-mix(in oklab, var(--champagne-300) 14%, transparent);
+  --glow-zec: color-mix(in oklab, var(--champagne-400) 30%, transparent);
+  --glow-paid: color-mix(in oklab, var(--green-400) 30%, transparent);
+  --glow-live: color-mix(in oklab, var(--green-700) 45%, transparent);
   --band-glow-a: color-mix(in oklab, var(--green-500) 12%, transparent);
-  --band-glow-b: color-mix(in oklab, var(--blue-600) 16%, transparent);
+  --band-glow-b: color-mix(in oklab, var(--champagne-500) 14%, transparent);
   --dark-glow-a: color-mix(in oklab, var(--green-400) 22%, transparent);
-  --dark-glow-b: color-mix(in oklab, var(--blue-500) 26%, transparent);
-  --board-glow: color-mix(in oklab, var(--green-400) 22%, transparent);
+  --dark-glow-b: color-mix(in oklab, var(--champagne-400) 20%, transparent);
+  --board-glow: color-mix(in oklab, var(--green-400) 20%, transparent);
   --cta-glow: color-mix(in oklab, var(--green-500) 30%, transparent);
-  --shadow-xs: 0 1px 1px var(--ink-990-a24), 0 1px 3px var(--ink-990-a24);
-  --shadow-sm: 0 1px 2px var(--ink-990-a24), 0 3px 8px -2px var(--ink-990-a40);
-  --shadow-md: 0 2px 4px var(--ink-990-a24), 0 12px 24px -8px var(--ink-990-a40);
-  --shadow-lg: 0 3px 6px var(--ink-990-a24), 0 24px 48px -16px var(--ink-990-a40);
-  --shadow-xl: 0 4px 8px var(--ink-990-a24), 0 40px 80px -24px var(--ink-990-a40);
+  --aurora-a: var(--champagne-400);
+  --aurora-b: var(--green-500);
+  --aurora-c: var(--green-800);
+  --aurora-opacity: 0.38;
+  --grain-opacity: 0.07;
+  --shadow-xs: 0 1px 1px var(--obsidian-990-a40), 0 1px 3px var(--obsidian-990-a40);
+  --shadow-sm: 0 1px 2px var(--obsidian-990-a40), 0 3px 8px -2px var(--obsidian-990-a60);
+  --shadow-md: 0 2px 4px var(--obsidian-990-a40), 0 12px 24px -8px var(--obsidian-990-a60);
+  --shadow-lg: 0 3px 6px var(--obsidian-990-a40), 0 24px 48px -16px var(--obsidian-990-a60);
+  --shadow-xl: 0 4px 8px var(--obsidian-990-a40), 0 40px 80px -24px var(--obsidian-990-a60);
 }
