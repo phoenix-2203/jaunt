@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { BoardRow } from "@/app/api/board/route";
+import type { BoardRow } from "@/lib/board";
 
 type Rate = { usd: number; zecIn: string; zecInUsd?: string; usdtOut: string; seconds: number; at: string };
 
@@ -49,10 +49,10 @@ function Cells({ text, width, label, col }: { text: string; width: number; label
 
 const AMOUNTS = [10, 25, 100, 250];
 
-export function Board() {
-  const [rows, setRows] = useState<BoardRow[]>([]);
+export function Board({ initialRows = [], initialRate }: { initialRows?: BoardRow[]; initialRate?: Rate }) {
+  const [rows, setRows] = useState<BoardRow[]>(initialRows);
   const [usd, setUsd] = useState(25);
-  const [rate, setRate] = useState<Rate>();
+  const [rate, setRate] = useState<Rate | undefined>(initialRate);
   const [err, setErr] = useState("");
 
   useEffect(() => {
@@ -61,7 +61,6 @@ export function Board() {
         .then((r) => r.json())
         .then((b) => setRows(b.rows ?? []))
         .catch(() => setErr("Board offline"));
-    load();
     const t = setInterval(load, 60_000);
     return () => clearInterval(t);
   }, []);
@@ -73,12 +72,13 @@ export function Board() {
         .then((r) => (r.ok ? r.json() : Promise.reject()))
         .then((b) => live && setRate(b))
         .catch(() => live && setErr("Quote unavailable right now"));
-    load();
+    if (usd !== 25 || !initialRate) load();
     const t = setInterval(load, 60_000);
     return () => {
       live = false;
       clearInterval(t);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [usd]);
 
   const quoteRow: BoardRow | undefined = rate
