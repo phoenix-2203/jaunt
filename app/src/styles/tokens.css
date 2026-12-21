@@ -166,8 +166,8 @@
   --dur-reveal: 800ms;
   --stagger: 90ms;
   --dur-drift: 22s;
-  --dur-aurora: 16s;
-  --blur-aurora: 70px;
+  --dur-beam: 9s;
+  --beam-origin: 62%; --beam-w: 380px; --beam-h: 1150px; --beam-sway: 7deg;
   --dur-ticker: 48s;
   --rise: 28px;
   --spot: 360px;
@@ -239,10 +239,10 @@
   --dark-glow-b: color-mix(in oklab, var(--blue-500) 30%, transparent);
   --board-glow: color-mix(in oklab, var(--green-400) 18%, transparent);
   --cta-glow: color-mix(in oklab, var(--green-200) 70%, transparent);
-  --aurora-a: var(--amber-200);
-  --aurora-b: var(--green-200);
-  --aurora-c: var(--blue-200);
-  --aurora-opacity: 0.55;
+  --hero-bg: radial-gradient(120% 80% at 50% 100%, var(--ink-25), var(--white) 70%);
+  --beam-a: var(--amber-200); --beam-b: var(--green-200); --beam-c: var(--green-100); --beam-d: var(--blue-150);
+  --beam-core: var(--green-100); --beam-dust: var(--green-400);
+  --beam-blend: multiply; --beam-opacity: 0.95; --beam-blur: 16px;
   --grain-opacity: 0.05;
   /* elevation: close + wide layers, tinted with the brand's darkest ink */
   --shadow-xs: 0 1px 1px var(--ink-990-a04), 0 1px 3px var(--ink-990-a04);
@@ -311,10 +311,10 @@
   --dark-glow-b: color-mix(in oklab, var(--champagne-400) 20%, transparent);
   --board-glow: color-mix(in oklab, var(--green-400) 20%, transparent);
   --cta-glow: color-mix(in oklab, var(--green-500) 30%, transparent);
-  --aurora-a: var(--champagne-400);
-  --aurora-b: var(--green-500);
-  --aurora-c: var(--green-800);
-  --aurora-opacity: 0.38;
+  --hero-bg: radial-gradient(90% 70% at 50% 100%, var(--obsidian-900), var(--obsidian-990) 70%);
+  --beam-a: var(--champagne-300); --beam-b: var(--green-400); --beam-c: var(--green-200); --beam-d: var(--blue-400);
+  --beam-core: var(--green-300); --beam-dust: var(--champagne-200);
+  --beam-blend: screen; --beam-opacity: 0.6; --beam-blur: 20px;
   --grain-opacity: 0.07;
   --shadow-xs: 0 1px 1px var(--obsidian-990-a40), 0 1px 3px var(--obsidian-990-a40);
   --shadow-sm: 0 1px 2px var(--obsidian-990-a40), 0 3px 8px -2px var(--obsidian-990-a60);
