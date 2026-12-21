@@ -91,21 +91,24 @@ summary { cursor: pointer; color: var(--text-secondary); }
     radial-gradient(50% 70% at 0% 0%, var(--band-glow-a), transparent 70%),
     radial-gradient(45% 70% at 100% 100%, var(--band-glow-b), transparent 70%),
     var(--bg-band); }
-.landing .hero { padding-top: var(--space-48); position: relative; overflow: hidden; isolation: isolate; background: var(--bg); }
+.landing .hero { padding-top: var(--space-48); position: relative; overflow: hidden; isolation: isolate; background: var(--hero-bg); }
 .landing .hero::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background-image: var(--grain); opacity: var(--grain-opacity); mix-blend-mode: overlay; }
-.aurora { position: absolute; inset: -15% -10% 10%; z-index: -3; opacity: var(--aurora-opacity); filter: blur(var(--blur-aurora)); pointer-events: none; }
-.aurora span { position: absolute; border-radius: 50%; aspect-ratio: 1; }
-.aurora span:nth-child(1) { width: 48%; left: -8%; top: 0; background: var(--aurora-a); }
-.aurora span:nth-child(2) { width: 52%; right: -10%; top: -12%; background: var(--aurora-b); }
-.aurora span:nth-child(3) { width: 42%; left: 34%; top: 38%; background: var(--aurora-c); }
 .landing .hero > .frame { position: relative; }
-.route-field { position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  mask-image: linear-gradient(to bottom, black 0%, black 70%, transparent 100%), linear-gradient(to right, rgb(0 0 0 / 0.35) 0%, rgb(0 0 0 / 0.35) 30%, black 62%);
-  mask-composite: intersect; -webkit-mask-composite: source-in; }
-.route-field svg, .route-field canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.route-field path { fill: none; stroke: var(--route-line); stroke-width: var(--hairline); stroke-dasharray: 2 6; }
-.route-field canvas { opacity: 0; }
-.route-field canvas.on { opacity: 1; }
+/* Arrival lights: beams rise from behind the board */
+.beams { position: absolute; inset: 0; z-index: -2; overflow: hidden; pointer-events: none; }
+.beams-rig { position: absolute; left: 50%; top: var(--beam-origin); width: 0; height: 0; }
+.beam { position: absolute; left: 0; bottom: 0; width: calc(var(--beam-w) * var(--w)); height: var(--beam-h); transform: translateX(-50%) rotate(var(--a)); transform-origin: 50% 100%; }
+.beam i { position: absolute; inset: 0; transform-origin: 50% 100%; opacity: var(--beam-opacity); mix-blend-mode: var(--beam-blend); filter: blur(var(--beam-blur));
+  clip-path: polygon(46% 100%, 54% 100%, 100% 0, 0 0); background: linear-gradient(0deg, var(--beam-colour) 0%, color-mix(in oklab, var(--beam-colour) 45%, transparent) 45%, transparent 92%); }
+.beam-a { --beam-colour: var(--beam-a); }
+.beam-b { --beam-colour: var(--beam-b); }
+.beam-c { --beam-colour: var(--beam-c); }
+.beam-d { --beam-colour: var(--beam-d); }
+.beams-source { position: absolute; left: 0; top: 0; width: var(--beam-w); height: calc(var(--beam-w) * 0.35); transform: translate(-50%, -50%); border-radius: 50%;
+  background: radial-gradient(closest-side, var(--beam-core), transparent); filter: blur(var(--beam-blur)); mix-blend-mode: var(--beam-blend); }
+.dust { position: absolute; inset: 0; }
+.dust i { position: absolute; left: var(--x); top: 70%; width: var(--space-4); height: var(--space-4); border-radius: 50%; background: var(--beam-dust); opacity: 0; }
+
 .landing .dark { position: relative; overflow: hidden; isolation: isolate; background: var(--dark-band); color: var(--dark-band-text); }
 .landing .dark::before { content: ""; position: absolute; inset: -20%; z-index: -1;
   background:
@@ -412,17 +415,16 @@ pre.code { white-space: pre; overflow-x: auto; overflow-wrap: normal; font-size:
   .flap.flipping { animation: flip var(--dur-out) var(--ease); }
   html.js [data-reveal] { transition: opacity var(--dur-reveal) var(--ease), transform var(--dur-reveal) var(--ease); transition-delay: calc(var(--i, 0) * var(--stagger)); }
   html.js [data-reveal]:not(.in) { opacity: 0; transform: translateY(var(--rise)); }
-  .route-field canvas { transition: opacity var(--dur-reveal) var(--ease); }
   .landing .dark::before { animation: drift var(--dur-drift) var(--ease) infinite alternate; }
   .landing .cta::before { animation: drift var(--dur-drift) var(--ease) infinite alternate-reverse; }
-  .aurora span:nth-child(1) { animation: float-a var(--dur-aurora) var(--ease) infinite alternate; }
-  .aurora span:nth-child(2) { animation: float-b calc(var(--dur-aurora) * 1.3) var(--ease) infinite alternate; }
-  .aurora span:nth-child(3) { animation: float-c calc(var(--dur-aurora) * 0.9) var(--ease) infinite alternate; }
+  .beam i { animation: sway calc(var(--dur-beam) * var(--k)) var(--ease) infinite alternate, breathe calc(var(--dur-beam) * var(--k) * 0.7) var(--ease) infinite alternate; animation-delay: calc(var(--i) * -1.3s); }
+  .beams-source { animation: breathe var(--dur-beam) var(--ease) infinite alternate; }
+  .dust i { animation: dust calc(var(--dur-beam) * var(--k)) linear infinite; animation-delay: calc(var(--i) * -0.9s); }
+  @keyframes sway { from { transform: rotate(calc(var(--beam-sway) * -1)); } to { transform: rotate(var(--beam-sway)); } }
+  @keyframes breathe { from { opacity: calc(var(--beam-opacity) * 0.55); } to { opacity: var(--beam-opacity); } }
+  @keyframes dust { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: 0.8; } 100% { transform: translateY(-60vh); opacity: 0; } }
   .ticker-track { animation: ticker var(--dur-ticker) linear infinite; }
   .bento-card::after, .route::after { transition: opacity var(--dur-in) var(--ease); }
-  @keyframes float-a { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(30%, 18%, 0) scale(1.25); } }
-  @keyframes float-b { from { transform: translate3d(0, 0, 0) scale(1.1); } to { transform: translate3d(-28%, 22%, 0) scale(0.85); } }
-  @keyframes float-c { from { transform: translate3d(0, 0, 0) scale(0.9); } to { transform: translate3d(-35%, -25%, 0) scale(1.3); } }
   @keyframes ticker { to { transform: translateX(-50%); } }
   @keyframes drift { from { transform: translate3d(-4%, -3%, 0) scale(1); } to { transform: translate3d(4%, 3%, 0) scale(1.08); } }
   @keyframes rise { from { opacity: 0; transform: translateY(var(--space-8)); } to { opacity: 1; transform: none; } }

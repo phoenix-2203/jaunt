@@ -4,7 +4,7 @@ import { Bento } from "@/components/Bento";
 import { Stats } from "@/components/Stats";
 import { LiveEyebrow } from "@/components/LiveEyebrow";
 import { Arrow } from "@/components/Arrow";
-import { RouteField } from "@/components/RouteField";
+import { Beams } from "@/components/Beams";
 import { Reveal } from "@/components/Reveal";
 import { Ticker } from "@/components/Ticker";
 import { getBoard } from "@/lib/board";
@@ -38,12 +38,7 @@ export default async function Home() {
       <Reveal />
       {/* ── Hero: the live board is the product ── */}
       <section className="hero">
-        <div className="aurora" aria-hidden>
-          <span />
-          <span />
-          <span />
-        </div>
-        <RouteField />
+        <Beams />
         <div className="frame">
           <LiveEyebrow initial={board?.quote} />
           <h1 className="display">
