@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
-import { Board } from "@/components/Board";
 import { Bento } from "@/components/Bento";
 import { Stats } from "@/components/Stats";
-import { LiveEyebrow } from "@/components/LiveEyebrow";
+import { LiveRate } from "@/components/LiveRate";
+import { FrostInvoices } from "@/components/FrostInvoices";
 import { Arrow } from "@/components/Arrow";
-import { Beams } from "@/components/Beams";
 import { Reveal } from "@/components/Reveal";
-import { Ticker } from "@/components/Ticker";
 import { getBoard } from "@/lib/board";
 import { CHAINS } from "@/lib/chains";
 import { RUNS, TESTS } from "@/data/proof";
@@ -38,35 +36,51 @@ export default async function Home() {
       <Reveal />
       {/* ── Hero: the live board is the product ── */}
       <section className="hero">
-        <Beams />
-        <div className="frame">
-          <LiveEyebrow initial={board?.quote} />
-          <h1 className="display">
-            Shielded ZEC departs. <span className="paid-text">BNB Chain invoice arrives paid.</span>
-          </h1>
-          <div className="hero-row">
-            <p className="lead">
-              Pay anyone who bills in USDT on BNB Chain from your shielded ZEC. Noir sends it, NEAR Intents swaps it into the exact amount, and a one-time Jaunt address pays the
-              invoice. The merchant is paid on chain; your wallet is never part of it.
+        <div className="frame hero-frame">
+          <div className="hero-strip">
+            <p>
+              <span className="pulse" aria-hidden />
+              Live quote · NEAR Intents 1Click{board?.quote?.at ? ` · ${new Date(board.quote.at).toISOString().slice(11, 16)} UTC` : ""}
             </p>
+            <p>
+              Pays BNB Chain invoices from shielded ZEC · {board?.paid ?? 0} paid on testnet
+            </p>
+          </div>
+          <div className="hero-copy">
+            <h1 className="display">
+              Pay in the <b>clear.</b>
+              <br />
+              Stay in the frost.
+            </h1>
+            <p className="lead">Shielded ZEC in, exact USDT out to one BNB Chain invoice. Your wallet stays behind the glass.</p>
+            <LiveRate initial={board?.quote} />
+          </div>
+          <FrostInvoices rows={board?.rows ?? []} />
+          <div className="hero-foot">
             <div className="pair">
               <a className="btn primary big" href="/app">
-                Try it with no wallet <Arrow />
+                Try it, no wallet <Arrow />
               </a>
-              <a className="btn big" href="#how">
-                How it works <Arrow />
+              <a className="btn big" href="#routes">
+                Pay with Noir <Arrow />
               </a>
             </div>
+            <div className="hf-stat">
+              <b>~{board?.quote ? Math.round(board.quote.seconds / 60) : 8} min</b>
+              <span>ZEC to exact USDT</span>
+            </div>
+            <div className="hf-stat">
+              <b>0</b>
+              <span>admin keys</span>
+            </div>
+            <div className="hf-stat">
+              <b>{TESTS.solidity}</b>
+              <span>Solidity tests</span>
+            </div>
           </div>
-          <Board initialRows={board?.rows ?? []} initialRate={board?.quote} />
-          <ul className="ticks">
-            <li>No wallet needed for the testnet demo</li>
-            <li>No owner or admin can touch the money</li>
-            <li>Open source, {TESTS.solidity + TESTS.node + TESTS.sdk} tests in CI</li>
-          </ul>
         </div>
       </section>
-      <Ticker rows={board?.rows ?? []} quote={board?.quote} />
+      
 
       {/* ── Problem ── */}
       <section className="band">
@@ -283,7 +297,7 @@ export default async function Home() {
       </section>
 
       {/* ── Routes for each audience ── */}
-      <section>
+      <section id="routes">
         <div className="frame">
           <h2 className="statement" data-reveal>
             Three ways in. <span>Pick the one that fits you.</span>
