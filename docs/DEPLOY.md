@@ -74,10 +74,25 @@ Then walk it by hand: `/app`, Create a demo invoice, Open pay page, Make my pay 
 
 ## 5. Mainnet
 
-Only after step 4 passes and a testnet payment has gone through end to end.
+Only after step 4 passes and a testnet payment has gone through end to end. Rehearse first: `./scripts/mainnet-fork-rehearsal.sh` deploys this exact module to a local fork of BNB Chain mainnet, runs preflight, starts the executor with mainnet settings and pays a 25 BSC-USD invoice. Last run (Dec 22, 2026, fork block 140,790,355): all preflight checks pass, the merchant got 25 BSC-USD, the executor kept the 0.02 tip, the Jaunt address was left empty.
 
-1. Deploy with `npm run deploy:bsc` (`BSC_RPC_URL`, deployer with about 0.005 BNB). No `TestUSD` on mainnet; invoices use real BSC-USD.
-2. A second executor with `CHAIN_ID=56`, the mainnet addresses, and its own key holding about 0.005 BNB.
-3. In Vercel set `NEXT_PUBLIC_BSC_FACTORY`, `NEXT_PUBLIC_BSC_BOOK`, `NEXT_PUBLIC_BSC_EXECUTOR_URL`, optionally `ONE_CLICK_JWT`, and redeploy.
-4. Preflight with `CHAIN_ID=56`.
-5. First real payment: a small invoice (5 USDT) paid from shielded ZEC with Noir. Record every hash in `app/src/data/proof.ts`.
+**Gas, measured:** deploying the factory and invoice book costs 2,097,113 gas; creating an invoice 140,944; executing a payment through a new Jaunt address 335,625. BNB Chain's gas price on Dec 22, 2026 was 0.05 gwei, so deploying costs about 0.0001 BNB and each payment about 0.00002 BNB.
+
+**Funding (owner):**
+
+| Wallet | Address | Send | Why |
+|---|---|---|---|
+| Mainnet deployer | `0x01401DfBBe183d2006DCb8808242CF80b49a0855` | 0.002 BNB | deploys two contracts, with a wide margin |
+| Mainnet executor | `0xb77E6195F7B300E2983E85C741e08C421b07A14C` | 0.005 BNB | preflight asks for at least 0.005; covers hundreds of payments |
+| Your Noir wallet | your shielded address | about $6 of ZEC | a 5 USDT invoice plus tip and swap fee |
+
+Both keys are fresh and only for mainnet; they live in the gitignored `.secrets/mainnet-keys.json` and never go in the repo or in chat. The testnet keys are never used on mainnet.
+
+**Steps:**
+
+1. Deploy: in `contracts/`, `BSC_RPC_URL=https://bsc-rpc.publicnode.com DEPLOYER_PRIVATE_KEY=… npm run deploy:bsc`, then `npx hardhat ignition verify bsc-mainnet --network bsc` (Sourcify).
+2. Executor on the VPS: a second container next to the testnet one, `CHAIN_ID=56`, `RPC_URL=https://bsc-rpc.publicnode.com`, the mainnet `FACTORY_ADDRESS` and `INVOICE_BOOK`, the mainnet executor key, its own volume and port (`-p 18789:8787 -v jaunt-data-bsc:/data`). Caddy gets a second site, `jaunt-exec-bsc.104-251-218-80.sslip.io`, proxying to port 18789.
+3. Vercel: set `NEXT_PUBLIC_BSC_FACTORY`, `NEXT_PUBLIC_BSC_BOOK` and `NEXT_PUBLIC_BSC_EXECUTOR_URL`, then redeploy.
+4. Preflight with `CHAIN_ID=56`, `TOKEN=0x55d398326f99059fF775485246999027B3197955` and the executor URL. Every line must say ok.
+5. First real payment: create a 5 USDT invoice on the live site with your BNB Chain wallet, open its pay link, make and save the pay code, Pay with Noir. Watch the tracker until it says paid, then make a proof link.
+6. Record the Zcash transaction, the 1Click deposit address, the BSC delivery transaction and the execute transaction in `app/src/data/proof.ts` and the README.
