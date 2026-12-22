@@ -32,6 +32,9 @@ export default defineConfig({
     },
   },
   verify: {
-    etherscan: { apiKey: configVariable("ETHERSCAN_API_KEY") },
+    // Etherscan needs an API key; Sourcify needs none and BscScan reads Sourcify matches.
+    etherscan: { enabled: process.env.ETHERSCAN_API_KEY !== undefined, apiKey: configVariable("ETHERSCAN_API_KEY") },
+    sourcify: { enabled: true },
+    blockscout: { enabled: false },
   },
 });
