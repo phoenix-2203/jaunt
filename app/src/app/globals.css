@@ -336,6 +336,7 @@ pre.code { white-space: pre; overflow-x: auto; overflow-wrap: normal; font-size:
   .steps li:nth-child(4) { padding-left: 0; }
 }
 @media (max-width: 959px) {
+  .split, .sheet, .build-grid { grid-template-columns: minmax(0, 1fr); }
   .frost-cards { grid-template-columns: minmax(0, 1fr); padding: var(--space-20); }
   .frost { margin-inline: var(--space-16); }
   .hero-foot { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -352,6 +353,7 @@ pre.code { white-space: pre; overflow-x: auto; overflow-wrap: normal; font-size:
   .foot-inner { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 639px) {
+  .hf-stat b { font-size: var(--t-h3); letter-spacing: -0.03em; }
   .hero-strip { grid-template-columns: minmax(0, 1fr); }
   .hero-strip p + p { border-left: 0; border-top: var(--hairline) solid var(--rule); }
   .hero-foot > * { padding: var(--space-16); }
@@ -385,7 +387,7 @@ pre.code { white-space: pre; overflow-x: auto; overflow-wrap: normal; font-size:
 
 /* ── Motion: one curve, two speeds; only for people who haven't asked for less ── */
 @media (prefers-reduced-motion: no-preference) {
-  .btn, .expand, .route, .fc a, input, select, textarea { transition: background-color var(--dur-out) var(--ease), border-color var(--dur-out) var(--ease), color var(--dur-out) var(--ease), box-shadow var(--dur-in) var(--ease), transform var(--dur-in) var(--ease); }
+  .btn, .expand, .route, .frost-cards a, input, select, textarea { transition: background-color var(--dur-out) var(--ease), border-color var(--dur-out) var(--ease), color var(--dur-out) var(--ease), box-shadow var(--dur-in) var(--ease), transform var(--dur-in) var(--ease); }
   :focus-visible { transition: outline-color var(--dur-in) var(--ease), outline-offset var(--dur-in) var(--ease); }
   .arrow-shaft, .arrow-head { transition: transform var(--dur-out) var(--ease), opacity var(--dur-out) var(--ease); }
   .expand path { transition: transform var(--dur-in) var(--ease); }
@@ -413,6 +415,7 @@ pre.code { white-space: pre; overflow-x: auto; overflow-wrap: normal; font-size:
   .btn:hover .arrow-shaft, .route:hover .arrow-shaft { opacity: 1; transform: scaleX(1); }
   .btn:hover .arrow-head, .route:hover .arrow-head { transform: translateX(0); }
   .route:hover { border-color: var(--border-strong); box-shadow: var(--shadow-md); }
+  .frost-cards a:hover { transform: translateY(calc(var(--space-2) * -1)); box-shadow: var(--shadow-lg); }
   .bento-card:hover { box-shadow: var(--shadow-md); transform: translateY(calc(var(--space-2) * -1)); }
   .bento-card:hover::after, .route:hover::after { opacity: 1; }
   .route:hover { transform: translateY(calc(var(--space-2) * -1)); }
