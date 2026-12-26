@@ -30,7 +30,9 @@ export function CreateInvoice() {
   const [walletFound, setWalletFound] = useState(false);
   useEffect(() => setWalletFound(hasWallet()), []);
 
-  const amountOk = /^\d+(\.\d{1,2})?$/.test(amount) && Number(amount) >= 1 && Number(amount) <= 100_000;
+  // NEAR Intents won't deliver less than about 1.05 USDT, or swap back less than about 1.08.
+  const min = c.live ? 2 : 1;
+  const amountOk = /^\d+(\.\d{1,2})?$/.test(amount) && Number(amount) >= min && Number(amount) <= 100_000;
   const payeeAddr = (payee.trim() || account) as Address | undefined;
 
   async function onConnect() {
@@ -45,7 +47,7 @@ export function CreateInvoice() {
 
   async function create() {
     if (!isDeployed(c)) return setError(`Jaunt isn't deployed on ${c.label} yet.`);
-    if (!amountOk) return setError("Enter an amount from 1 to 100,000 with at most 2 decimals.");
+    if (!amountOk) return setError(`Enter an amount from ${min} to 100,000 with at most 2 decimals.`);
     if (!payeeAddr || !isAddress(payeeAddr)) return setError("Enter the BNB Chain address that gets paid, or connect a wallet.");
     setBusy("create");
     setError("");
