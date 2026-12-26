@@ -15,6 +15,26 @@ export type ProofRun = {
 
 export const RUNS: ProofRun[] = [
   {
+    label: "Shielded ZEC sent by hand to the quoted address paid a 2 USDT invoice",
+    date: "2026-12-26",
+    chainId: 56,
+    zecTx: "6c162c38d677453e4c2445c34aae9eafef988e01562b81b81f7b94822d52eaaa",
+    depositTx: "0x4214ff2cd68e627763d6005b3b70fae448eea2a5f74c80b1517aaf76422a8e88",
+    executeTx: "0xcd1c9812a3e5a236840d41567091d5e666007684c28386481d07409d1455ad56",
+    invoiceId: "2",
+    note: "Paid by the builder. This is the path for any Zcash wallet, without the one-click button.",
+  },
+  {
+    label: "A bot settled this one: it copied the executor's transaction for the 0.02 tip, and the merchant still got exactly 2 USDT",
+    date: "2026-12-26",
+    chainId: 56,
+    zecTx: "2e8974a236cf8159bb785cf17cfe81b41580bf68fd1bfe658b7cd56678736817",
+    depositTx: "0x52b5d677cec0cb19b1fffea097727c32ac444b6b5b0afb8421b73d5259182a8c",
+    executeTx: "0xb1c947b38b86746b210535e0d9d167007eec1f1db1f3d48b468c11be4f2cef04",
+    invoiceId: "1",
+    note: "Paid by the builder with Noir; settled by a front-running bot nobody invited. The one-time address could only pay this invoice, whoever ran it.",
+  },
+  {
     label: "First real payment: 0.00257505 shielded ZEC from Noir Wallet paid a 2 USDT invoice",
     date: "2026-12-26",
     chainId: 56,

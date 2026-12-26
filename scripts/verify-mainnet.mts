@@ -5,7 +5,7 @@
 //      (read from a Zcash explorer).
 //   2. NEAR Intents: the swap finished and delivered on BNB Chain in the listed transaction.
 //   3. BNB Chain: that delivery put the USDT into the payment's one-time Jaunt address.
-//   4. BNB Chain: the executor's transaction deployed that address and paid the invoice from it.
+//   4. BNB Chain: one transaction (the executor's, or anyone's) deployed that address and paid the invoice from it.
 //   5. BNB Chain: the invoice reads as paid, and its receipt commitment matches the Paid event.
 // Env (optional): RPC_URL (default a public BSC node), EVIDENCE (default proof/mainnet.json),
 // ONE_CLICK_URL, CHAIN_ID (56; a fork may use another RPC with the same id).
@@ -56,7 +56,7 @@ for (const p of ev.payments) {
 
   // Legs 4 and 5: the pay transaction.
   const payRcpt = await pc.getTransactionReceipt({ hash: p.payTx });
-  check(payRcpt.status === "success", "executor's pay transaction succeeded", p.payTx);
+  check(payRcpt.status === "success", "the transaction that paid the invoice succeeded", p.payTx);
   let vault: Address | undefined;
   let paidReceipt: Hex | undefined;
   for (const log of payRcpt.logs) {
