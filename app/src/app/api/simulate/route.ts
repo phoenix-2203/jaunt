@@ -4,7 +4,7 @@ import { erc20Abi, planInvoicePayment, publicClient, readInvoice, vaultCodeHash 
 import { simulatorWallet } from "@/lib/simulator";
 import { bad, clientKey, json, limited, ruleFrom } from "@/lib/server";
 
-/** Testnet stand-in for the swap landing: mints exactly the vault's funding amount in TestUSD. */
+/** Testnet only, whatever the request says: stands in for the swap landing by minting exactly the vault's funding amount in TestUSD. */
 export async function POST(req: Request) {
   if (limited(`sim:${clientKey(req)}`, 6, 600_000)) return bad("Simulator limit reached. Try again in 10 minutes.", 429);
   const c = CHAINS[97];
@@ -17,7 +17,10 @@ export async function POST(req: Request) {
   if (!rule) return bad("This pay code can't be used on this network.");
   const invoice = await readInvoice(c, c.book, BigInt(b.invoiceId)).catch(() => null);
   if (!invoice) return bad("No such invoice.", 404);
-  if (invoice.paid) return bad("This invoice is already paid.", 409);
+  // A paid invoice can be paid again here, to show what happens to the second payment: it lands at the second
+  // payer's own address and can't reach the merchant. A tighter limit, per visitor and for everyone, since nothing settles it.
+  if (invoice.paid && (limited(`again:${clientKey(req)}`, 5, 600_000) || limited("again:everyone", 120, 3_600_000)))
+    return bad("The second-payment demo has been used a lot in the last few minutes. Try again in 10 minutes.", 429);
   const plan = planInvoicePayment({
     factory: c.factory,
     codeHash: await vaultCodeHash(c, c.factory),
