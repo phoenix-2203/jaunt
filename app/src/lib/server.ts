@@ -54,6 +54,11 @@ export function limited(key: string, max: number, windowMs: number): boolean {
   return false;
 }
 
+/** Jaunt's own VPS also serves the site (scripts/vps-site.sh), for networks that can't reach the main address. */
+const OWN_PROXY = "104.251.218.80";
+
+/** The visitor's IP, for rate limits only. The proxy's word for it is taken only when the request comes from the proxy itself. */
 export function clientKey(req: Request): string {
-  return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  return ip === OWN_PROXY ? req.headers.get("x-jaunt-client")?.trim().slice(0, 64) || ip : ip;
 }
