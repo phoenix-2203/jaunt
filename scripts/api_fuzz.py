@@ -20,6 +20,8 @@ junk = [None, {}, [], "x", 1, {"invoiceId": "-1"}, {"invoiceId": "1e99"}, {"invo
         {"invoiceId": "0", "reclaimKey": A, "receiptKey": A, "refundTo": "u1<script>"},
         {"invoiceId": "99999999", "reclaimKey": A, "receiptKey": A, "refundTo": "u1" + "a" * 40},
         {"invoiceId": "0", "reclaimKey": A, "receiptKey": A, "refundTo": "u1" + "a" * 5000},
+        {"invoiceId": "0", "reclaimKey": A, "receiptKey": A, "from": "payment", "zcashAddress": "u1<script>"},
+        {"invoiceId": "0", "reclaimKey": A, "receiptKey": A, "from": "elsewhere", "zcashAddress": "u1" + "a" * 100},
         {"chainId": 1, "action": {}}, {"chainId": 97, "action": {"token": A}, "reclaimKey": A, "vault": A},
         {"amount": "1e9"}, {"amount": "-5"}, {"amount": "abc", "note": "x" * 10000}]
 raws = [b"{", b"\x00\xff", b"null", b"[" * 5000]
@@ -34,7 +36,7 @@ def check(name, status, body):
         except Exception:
             failures.append(f"{name}: {status} without a JSON error: {body[:80]!r}")
 
-for route in ["/api/quote", "/api/simulate", "/api/demo-invoice", "/api/register", "/api/reclaim"]:
+for route in ["/api/quote", "/api/simulate", "/api/demo-invoice", "/api/register", "/api/reclaim", "/api/rescue-quote"]:
     for b in junk:
         s, body = call("POST", APP + route, b)
         check(f"POST {route} {json.dumps(b)[:60]}", s, body)
