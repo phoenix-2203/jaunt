@@ -97,20 +97,48 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
 
   const canRelay = Boolean(c.executorUrl) && balance > RELAY_TIP;
 
-  /** Signs with the pay code and hands the instruction to the relay. Returns the transaction hash. */
+  /**
+   * Bots copy a relay's transaction to earn its 0.02 tip, and then the relay's own one fails. The money still
+   * goes exactly where the pay code signed, so ask the chain, not the relay, whether it happened.
+   */
+  async function ranAnyway(): Promise<string | undefined> {
+    if (!plan || !isDeployed(c) || nonce === undefined) return undefined;
+    const pc = publicClient(c);
+    for (let i = 0; i < 6; i++) {
+      const n = await pc.readContract({ address: c.factory, abi: jauntFactoryViewAbi, functionName: "reclaimNonce", args: [plan.vault] }).catch(() => nonce);
+      if (n > nonce) {
+        // Only this pay code can use up its own nonce. Finding the transaction is a nicety.
+        const head = await pc.getBlockNumber().catch(() => 0n);
+        const logs = await pc
+          .getContractEvents({ address: c.factory, abi: jauntFactoryViewAbi, eventName: "Reclaimed", args: { vault: plan.vault }, fromBlock: head > 400n ? head - 400n : 0n })
+          .catch(() => []);
+        return logs.at(-1)?.transactionHash ?? "";
+      }
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+    return undefined;
+  }
+
+  /** Signs with the pay code and hands the instruction to the relay. Returns the transaction hash, or "" if it ran but wasn't found. */
   async function send(dest: Address, amount: bigint, ref: string, expiry: number): Promise<string> {
     if (!keys || !plan || !invoice || !isDeployed(c) || nonce === undefined) throw new Error("Still reading your Jaunt address.");
     const next = transferAction({ token: invoice.token, to: dest, amount, maxTip: RELAY_TIP, ref: keccak256(stringToHex(ref)), expiry: BigInt(expiry) });
     const sig = await privateKeyToAccount(keys.reclaimPrivateKey).signMessage({
       message: { raw: reclaimInnerHash(BigInt(c.id), c.factory, plan.vault, nonce, hashAction(next)) },
     });
+    const refused = async (message: string) => {
+      const hash = await ranAnyway();
+      if (hash === undefined) throw new Error(message);
+      return hash;
+    };
     const r = await fetch("/api/reclaim", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ chainId, action: plan.action, reclaimKey: keys.reclaimKey, next, sig }, (_, v) => (typeof v === "bigint" ? v.toString() : v)),
-    });
-    const b = await r.json();
-    if (!r.ok) throw new Error(b.error ?? "The relay refused the reclaim.");
+    }).catch(() => undefined);
+    if (!r) return refused("The relay didn't answer.");
+    const b = await r.json().catch(() => ({}));
+    if (!r.ok) return refused(b.error ?? "The relay refused the reclaim.");
     return b.hash as string;
   }
 
@@ -178,7 +206,7 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
       setZec(undefined);
       setSwap({ deposit });
       setResult({ hash });
-      void fetch("/api/deposit", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ depositAddress: deposit, txHash: hash }) }).catch(() => undefined);
+      if (hash) void fetch("/api/deposit", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ depositAddress: deposit, txHash: hash }) }).catch(() => undefined);
     });
 
   return (
@@ -203,10 +231,10 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
         </dl>
       </section>
 
-      {result?.hash && (
+      {result?.hash !== undefined && (
         <p className="notice">
           {swap && c.live ? "Sent to NEAR Intents to become ZEC." : "Sent back."}{" "}
-          <a href={`${c.explorer}/tx/${result.hash}`} target="_blank" rel="noreferrer" className="mono">{short(result.hash, 10)}</a>
+          {result.hash && <a href={`${c.explorer}/tx/${result.hash}`} target="_blank" rel="noreferrer" className="mono">{short(result.hash, 10)}</a>}
         </p>
       )}
       {swap && (
@@ -227,7 +255,7 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
         </p>
       )}
       {balance === 0n ? (
-        !result?.hash && <p className="notice">There's nothing to reclaim at this address.</p>
+        result?.hash === undefined && <p className="notice">There's nothing to reclaim at this address.</p>
       ) : (
         <section className="card">
           <h2>{wantsBnb ? "Send it back to you" : "Take it back as private ZEC"}</h2>
