@@ -4,7 +4,7 @@
 
 A merchant creates an invoice on BNB Chain and sends a link. The payer opens it, saves a one-time pay code, and pays in ZEC from their shielded balance, with one click in Noir Wallet or by QR from any Zcash wallet. NEAR Intents swaps the ZEC into exactly the invoice amount of USDT and delivers it to a one-time Jaunt address made for this payment. The address can do only one thing, pay that invoice, and anyone may run it for a 0.02 USDT tip. If anything stalls, the pay code gets the money back. Later, the same code proves the payer paid, without showing a wallet.
 
-**Try it in two minutes, no wallet:** [jauntpay.vercel.app/app](https://jauntpay.vercel.app/app) → *Create a demo invoice* → *Open pay page* → *Make my pay code* → *Simulate the ZEC swap*. On BNB testnet, a simulator stands in for NEAR Intents; the executor pays the invoice about a minute later, then *Open my receipt* proves it. Developers: `./scripts/e2e-local.sh` runs the same flow on a local chain. **It also works with real money:** on Dec 26, 2026, shielded ZEC from Noir Wallet paid a 2 USDT invoice on BNB Smart Chain (see [status](#status), or run `npm run verify:mainnet`).
+**Try it in two minutes, no wallet:** [jauntpay.vercel.app/app](https://jauntpay.vercel.app/app) → *Create a demo invoice* → *Open pay page* → *Make my pay code* → *Simulate the ZEC swap*. On BNB testnet, a simulator stands in for NEAR Intents; the executor pays the invoice about a minute later, then *Open my receipt* proves it, and *What if someone pays it again?* shows a second payment coming back. Developers: `./scripts/e2e-local.sh` runs the same flow on a local chain. **It also works with real money:** on Dec 26, 2026, shielded ZEC from Noir Wallet paid a 2 USDT invoice on BNB Smart Chain (see [status](#status), or run `npm run verify:mainnet`).
 
 | | |
 |---|---|
@@ -12,7 +12,7 @@ A merchant creates an invoice on BNB Chain and sends a link. The payer opens it,
 | Chain | BNB Smart Chain (56); BNB testnet (97) for the labelled simulator |
 | Swap | NEAR Intents 1Click, exact-output ZEC → BSC-USD |
 | Wallets | Noir Wallet (one click, `@noir-wallet/sdk`), any ZIP-321 Zcash wallet by QR |
-| Tests | 48 Solidity (5 fuzzed invariants), 19 integration tests on a local chain, 18 SDK and executor, browser walk with accessibility checks, all in CI |
+| Tests | 48 Solidity (5 fuzzed invariants), 19 integration tests on a local chain, 27 SDK, executor and app, browser walk with accessibility checks, all in CI |
 | Every claim | [CLAIMS.md](CLAIMS.md), checked by `./scripts/verify-claims.sh` |
 | Licence | MIT |
 
@@ -20,7 +20,7 @@ Jump to: [why](#the-problem) · [one payment's life](#one-payments-life) · [wha
 
 <a href="https://jauntpay.vercel.app"><img src="docs/img/landing.png" alt="Jaunt's landing page: 'Pay a USDT invoice from private ZEC' above a real mainnet example: the first payer paid, the second payer's duplicate, and the money taken back as shielded ZEC" width="760"></a>
 
-<sub>The live site. The board shows a real NEAR Intents quote and the latest real invoices from the testnet contracts.</sub>
+<sub>The live site. The three cards are one real mainnet invoice, paid twice by the builder on Dec 26, 2026; each links to its transaction.</sub>
 
 ## The problem
 
@@ -57,6 +57,19 @@ sequenceDiagram
 
 If the swap fails, NEAR Intents refunds the ZEC to a one-time shielded address made from the pay code. If the USDT lands but can't pay (someone else paid the invoice first, say), the pay code takes it back, as ZEC through NEAR Intents or as USDT at any BNB Chain address. A relay submits it, so the payer needs no BNB; it keeps 0.02 USDT. Only the payer can move it until 90 days after the invoice's due date. After that, anyone can send it on to the merchant as credit, so a lost pay code doesn't freeze the money forever.
 
+## When a payment goes wrong
+
+| What happened | What the contract does | How it was tested |
+|---|---|---|
+| Someone already paid the invoice | The second payment can't reach the merchant. The pay code takes it back. | Real money on mainnet, Dec 26, 2026 |
+| It arrived after the due date | The invoice can't be paid any more. The pay code takes it all back. | Testnet: [arrived](https://testnet.bscscan.com/tx/0xeb8ae78ea9c9699e07a5e76c761f1c1b16f0b32e3dabfa556befac7af52a17ea), [taken back](https://testnet.bscscan.com/tx/0x1907c77216db2fb89b37875905a933ddfd7d71e3ce4a954cadd9d885cb41c56b) |
+| Too little arrived | Nothing is paid. The pay code takes it back. | Testnet: [arrived](https://testnet.bscscan.com/tx/0x5bed396c67c7fdef7ba8bdc18dab1d6612e6fd7a3d16e20bc32ca4d237508322), [taken back](https://testnet.bscscan.com/tx/0xd24cdf2fa7b37431c9b5c7cbc206054f6868fd49bfcfb81c7e706b2d89341e5f) |
+| Too much arrived | The merchant gets the exact amount. The pay code takes back the rest. | Testnet: [arrived](https://testnet.bscscan.com/tx/0x397c05f2e1b1b9ce54087bc34dfbc6ce0751b090198002baaa25e9cfee3c703c), [taken back](https://testnet.bscscan.com/tx/0x3785b18c47ff663f9a5af2208d9e0d67682bef9191280a5983a752dd9180625e) |
+
+Each one costs the payer 0.02 USDT for the relay, needs no BNB, and has to happen within 90 days of the due date.
+
+**Two numbers for the mainnet rescue.** NEAR Intents reports paying out 0.00152923 ZEC. The Zcash transaction put 0.00159923 ZEC into the shielded pool, and Noir showed 0.001599. The wallet's number is the one that arrived. It is exactly 0.00007 ZEC more than NEAR Intents reported; we don't know why. `npm run verify:mainnet` prints both.
+
 ## Screens
 
 | Paid, tracked step by step | Receipt proof checked on chain | Money back with the pay code |
@@ -91,7 +104,7 @@ Deposit and intent addresses are an existing pattern (Daimo Pay, Relay, Eco). Wh
 |---|---|---|---|
 | Payer's wallet linked to the payment | Yes | No | No |
 | Settles a specific invoice on chain | Yes | No | Yes |
-| Money back if it lands late or wrong | Payer's own wallet | No | Pay code, no BNB needed |
+| A second or late payment | Blocked by the invoice contract | Goes to the merchant | The pay code takes it back, no BNB needed |
 | Payer can prove they paid | By showing the wallet | No | Signature with the pay code |
 | Payer needs BNB for gas | Yes | No | No |
 
@@ -99,7 +112,7 @@ Deposit and intent addresses are an existing pattern (Daimo Pay, Relay, Eco). Wh
 
 | The track asks for | Where |
 |---|---|
-| A verifiable end-to-end ZEC flow with a meaningful connection to BNB Chain | Shielded ZEC → NEAR Intents → Jaunt address → `InvoiceBook.pay` on BNB Smart Chain. Mainnet transaction hashes are in [status](#status) and on the app's proof page after the first payment. Until then: `./scripts/e2e-rehearsal.sh` (live 1Click) and `./scripts/e2e-local.sh` |
+| A verifiable end-to-end ZEC flow with a meaningful connection to BNB Chain | Shielded ZEC → NEAR Intents → Jaunt address → `InvoiceBook.pay` on BNB Smart Chain. Four real payments and one rescue, with every transaction hash, are in [status](#status) and on the [proof page](https://jauntpay.vercel.app/proof). Check them with no keys: `npm run verify:mainnet` |
 | Accessible demo or reproducible run instructions | [jauntpay.vercel.app](https://jauntpay.vercel.app/app) (testnet, no wallet needed); [Run it](#run-it); one-command browser walk |
 | GitHub repository with setup and integration instructions | This repo; [docs/DEPLOY.md](docs/DEPLOY.md); SDK in [`sdk/`](sdk) |
 | Verifiable evidence such as transaction hashes | [status](#status) and `app/src/data/proof.ts` (filled from real runs only) |
@@ -121,10 +134,11 @@ Deposit and intent addresses are an existing pattern (Daimo Pay, Relay, Eco). Wh
 |---|---|---|
 | Contract tests | 48 pass, incl. 5 invariants over 512 random sequences each | `npm test --workspace contracts` |
 | Integration tests on a local chain | 19 pass (SDK parity, executor, race, policy, the 90-day fallback) | same |
-| SDK and executor unit tests | 9 + 2 pass | `npm test --workspace sdk`, `--workspace executor` |
+| SDK, executor and app unit tests | 16 + 2 + 9 pass | `npm test --workspace sdk`, `--workspace executor`, `--workspace app` |
 | Real BSC-USD on a mainnet fork | 2 pass; paying an invoice through a new Jaunt address costs 317,427 gas | `BSC_RPC_URL=… npm run test:fork --workspace contracts` |
-| Browser walk | create, pay, execute, receipt, forged proof rejected, reclaim, wallet invoice | `./scripts/e2e-local.sh` |
-| Accessibility | WCAG 2.1 AA (axe-core), 874 checks, 0 violations, light and dark; fits 375 px | same |
+| Browser walk | create, pay, execute, receipt, forged proof rejected, reclaim, wallet invoice; then two windows with two pay codes, a duplicate, too little, too much and too late | `./scripts/e2e-local.sh` |
+| Real testnet payments that go wrong | too little, too much and too late all come back through the live relay | `scripts/testnet-mistakes.mts` |
+| Accessibility | WCAG 2.1 AA (axe-core), more than 2,350 checks, 0 violations, light and dark; fits 375 px | same |
 | Malformed input | every API route and executor endpoint answers a clean 4xx | same |
 | Mainnet rehearsal | live 1Click quote for the predicted address; Noir asked for exactly that ZEC; 1Click shows it pending | `./scripts/e2e-rehearsal.sh` |
 | Static analysis | Slither: no real findings | see [CLAIMS.md](CLAIMS.md) |
@@ -140,7 +154,7 @@ These are automated tests and an AI-assisted security review, not an audit.
 
 **Known limits:**
 - The swap's timing and amount are public and can be matched (see above).
-- Taking money back as ZEC costs about $0.26 plus the swap's spread, and 1Click's minimum is about 1.08 USDT (quotes checked Dec 26, 2026). It ran with real money on Dec 26, 2026: 1.52 USDT became 0.0015 ZEC.
+- Taking money back as ZEC costs about $0.26 plus the swap's spread, and 1Click's minimum is about 1.08 USDT (quotes checked Dec 26, 2026). It ran with real money on Dec 26, 2026: 1.52 USDT became 0.00159923 ZEC (see [the numbers](#when-a-payment-goes-wrong)).
 - A refund to the one-time Zcash address is recovered by restoring its 24 words in a Zcash wallet. The address is checked against the library Zcash wallets use (`zcash_keys`); a real refund hasn't been restored yet.
 - 1Click's confidential mode would also hide the swap itself. It needs a partner key Jaunt doesn't have.
 - Merchant identity isn't verified. The pay page shows the payee address and tells payers to confirm it with whoever sent the link.
@@ -182,12 +196,13 @@ To deploy and run it yourself on BNB testnet or mainnet, follow [docs/DEPLOY.md]
 | Hosted testnet demo | **Live**: [jauntpay.vercel.app](https://jauntpay.vercel.app), with the executor on its own server. Walked end to end in a browser on Dec 20, 2026: [swap simulated](https://testnet.bscscan.com/tx/0xe9fa76817655f57684a2fbfa49a010135e8c93dd9cdc432fde3eb4cb04665e81), invoice #2 paid by the executor, receipt proof valid, tampered proof rejected |
 | BNB Smart Chain mainnet contracts | **Live** (Dec 26, 2026): [JauntFactory](https://bscscan.com/address/0x8914a780af469CbA642584FA70641474C4e24526), [InvoiceBook](https://bscscan.com/address/0xd5b568f29b84069B6A7AAEAD12b95db4D2340A65). Same code as testnet. Source verified on Sourcify, exact match ([factory](https://sourcify.dev/server/repo-ui/56/0x8914a780af469CbA642584FA70641474C4e24526), [invoice book](https://sourcify.dev/server/repo-ui/56/0xd5b568f29b84069B6A7AAEAD12b95db4D2340A65)) |
 | First real payment from shielded ZEC | **Done** (Dec 26, 2026; paid by the builder to the builder's own merchant address): [0.00257505 ZEC from Noir](https://blockchair.com/zcash/transaction/d81ed3336c4128c852092f1f28c880a455ffce492e18034faa5a339b9d63a2b6), no transparent inputs → NEAR Intents [delivers 2.02 USDT](https://bscscan.com/tx/0xf4b9e9721f4131832ca8212e47e9fc7c07e81c9b1442ecf7d0af702c87f77d74) to a one-time address → the executor [pays invoice #0](https://bscscan.com/tx/0x375601ad70d5feaaa97a373f41c3a9d65712b9406f19efba4e206b1d83b12aa3), 2 USDT to the merchant. Check every leg with no keys: `npm run verify:mainnet` |
-| Duplicate payment taken back as ZEC | **Done** (Dec 26, 2026; both payments by the builder): two payments for invoice #4. The [first settled it](https://bscscan.com/tx/0xb636186ef9b9bdbd3b0fd4a13a99b982ac4c2bd331e63a46e207f85c260b3ddf); the [second](https://bscscan.com/tx/0xc7cfe0dc69414abbff45160998a1d99f35daa64e01341ca17ae79ca5fc5aea20) landed at its own address, its [signed reclaim](https://bscscan.com/tx/0x5b7c4e876c5720878b5d9bc16884ce855791bbfa4b3613ca5fcd265fae7e4d33) ran with no BNB from the payer, and [the ZEC came back shielded](https://blockchair.com/zcash/transaction/0b2c2c4b8406a70ac2ba6b2ddf07967aca24d54e7d632cc7dce186f52c3e987f). It cost 0.02 USDT plus about $0.27 for the swap |
+| Duplicate payment taken back as ZEC | **Done** (Dec 26, 2026; both payments by the builder): two payments for invoice #4. The [first settled it](https://bscscan.com/tx/0xb636186ef9b9bdbd3b0fd4a13a99b982ac4c2bd331e63a46e207f85c260b3ddf); the [second](https://bscscan.com/tx/0xc7cfe0dc69414abbff45160998a1d99f35daa64e01341ca17ae79ca5fc5aea20) landed at its own address, its [signed reclaim](https://bscscan.com/tx/0x5b7c4e876c5720878b5d9bc16884ce855791bbfa4b3613ca5fcd265fae7e4d33) ran with no BNB from the payer, and [the ZEC came back shielded](https://blockchair.com/zcash/transaction/0b2c2c4b8406a70ac2ba6b2ddf07967aca24d54e7d632cc7dce186f52c3e987f). It cost 0.02 USDT plus about $0.27 for the swap, by NEAR Intents' figures |
 | Stranger tried to profit | **Held** (Dec 26, 2026): a front-running bot copied the executor's transactions for [invoice #1](https://bscscan.com/tx/0xb1c947b38b86746b210535e0d9d167007eec1f1db1f3d48b468c11be4f2cef04), [invoice #4](https://bscscan.com/tx/0xb636186ef9b9bdbd3b0fd4a13a99b982ac4c2bd331e63a46e207f85c260b3ddf) and the [reclaim](https://bscscan.com/tx/0x5b7c4e876c5720878b5d9bc16884ce855791bbfa4b3613ca5fcd265fae7e4d33). It earned the 0.02 USDT tip each time and could do nothing else: the merchant and the payer got exactly what was committed |
-| Landing page and brand | **Live**: departure-board design; logo kit in [docs/brand](docs/brand) |
+| Landing page and brand | **Live**; logo kit in [docs/brand](docs/brand) |
 
 ## Roadmap (plan)
 
+- A late payment taken back with real money.
 - A real payment from someone other than the builder.
 - Merchant notifications when an invoice is paid.
 - 1Click's confidential mode, once Jaunt has a partner key.

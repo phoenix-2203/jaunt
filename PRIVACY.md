@@ -23,7 +23,7 @@ Timing and amount can also be matched by eye: a ZEC deposit worth about 25 USDT,
 
 ## Keys
 
-The pay code is 32 random bytes from the browser's secure random source. Three things are derived from it: the reclaim key (signs a redirect of an unexecuted payment), the receipt key (signs proofs of payment) and the one-time Zcash wallet (collects refunds). Only their addresses ever leave the browser. Keeping the code in the browser's storage is optional; anyone with access to that device could use a stored code.
+The pay code is 32 random bytes from the browser's secure random source. Three things are derived from it: the reclaim key (signs a redirect of an unexecuted payment), the receipt key (signs proofs of payment) and the one-time Zcash wallet (collects refunds). Only their addresses ever leave the browser. Keeping the code in the browser's storage is optional, and each code is kept separately, so a second one never replaces the first; anyone with access to that device could use a stored code.
 
 ## Refunds
 
