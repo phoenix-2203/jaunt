@@ -8,8 +8,8 @@ const SECRET = "0x00112233445566778899aabbccddeeff00112233445566778899aabbccddee
 
 test("pay code formats, parses and derives the same keys", () => {
   const k = payKeysFromSecret(SECRET);
-  assert.equal(k.code, "jaunt1-00112233-44556677-8899aabb-ccddeeff-00112233-44556677-8899aabb-ccddeeff");
-  assert.equal(parsePayCode(k.code.toUpperCase().replace(/-/g, " ")), SECRET);
+  assert.equal(k.code, "jaunt2-00112233-44556677-8899aabb-ccddeeff-00112233-44556677-8899aabb-ccddeeff");
+  assert.equal(parsePayCode(k.code.toUpperCase().replace(/-/g, " ")).secret, SECRET);
   const again = payKeysFromCode(k.code);
   assert.equal(again.reclaimKey, k.reclaimKey);
   assert.equal(again.receiptKey, k.receiptKey);

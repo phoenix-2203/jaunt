@@ -14,7 +14,7 @@ const c = CHAINS[97];
 const SNIPPET = `import { createPublicClient, http } from "viem";
 import { bscTestnet } from "viem/chains";
 import {
-  newPayKeys, invoiceAction, predictVault, refundWalletFromCode, assertQuote, zecToBscQuoteBody, zip321Uri,
+  newPayKeys, invoicePayment, predictVault, refundWalletFromCode, assertQuote, zecToBscQuoteBody, zip321Uri,
   invoiceBookAbi, jauntFactoryViewAbi, OneClickClient, DEFAULT_MAX_TIP,
 } from "@jaunt/sdk";
 
@@ -27,9 +27,8 @@ const keys = newPayKeys();
 
 // 2. The one-time Jaunt address for this exact invoice and payer.
 const inv = await chain.readContract({ address: BOOK, abi: invoiceBookAbi, functionName: "invoice", args: [invoiceId] });
-const action = invoiceAction({
-  book: BOOK, invoiceId, token: inv.token, amount: inv.amount, maxTip: DEFAULT_MAX_TIP,
-  receiptKey: keys.receiptKey, fallbackTo: inv.payee, expiry: inv.expiry,
+const action = invoicePayment({
+  book: BOOK, invoice: { id: invoiceId, ...inv }, receiptKey: keys.receiptKey, rule: keys.rule,
 });
 const codeHash = await chain.readContract({ address: FACTORY, abi: jauntFactoryViewAbi, functionName: "vaultCodeHash" });
 const vault = predictVault(FACTORY, codeHash, action, keys.reclaimKey);

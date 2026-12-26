@@ -28,8 +28,8 @@ export const RUNS: ProofRun[] = [
 export const TESTS = {
   solidity: 48,
   invariants: 5,
-  node: 14,
-  sdk: 13,
+  node: 19,
+  sdk: 16,
   fuzzRuns: 512,
   axeChecks: 2176,
   command: "npm test --workspace contracts && npm test --workspace sdk",

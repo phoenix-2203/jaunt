@@ -8,7 +8,7 @@ import {
   type PublicClient,
   type WalletClient,
 } from "viem";
-import { hashAction, invoiceBookAbi, predictVault, type Action } from "@jaunt/sdk";
+import { fallbackDate, hashAction, invoiceBookAbi, predictVault, type Action, type FallbackRule } from "@jaunt/sdk";
 
 /** Minimal ABI for the factory calls the executor makes. */
 export const jauntFactoryAbi = [
@@ -107,11 +107,15 @@ export type Intent = {
   actionHash: Hex;
   createdAt: number;
   /**
+   * pastDue: the invoice's due date went by first, so it can't run. Only the payer can move anything that
+   * lands, until the action's own expiry 90 days later. Not counted as waiting, and not polled until then.
    * waiting: not yet funded or not yet run. executed: paid. closed: reclaimed or run by someone else.
    * failed: can never run (e.g. the invoice was paid another way); the payer should reclaim.
    * expired: past expiry with nothing to sweep. swept: past expiry, balance sent to the fallback address.
    */
-  status: "waiting" | "executed" | "closed" | "expired" | "failed" | "swept";
+  status: "waiting" | "pastDue" | "executed" | "closed" | "expired" | "failed" | "swept";
+  /** The invoice's due date, in seconds. Missing on intents stored before the 90-day rule, where it equals the action's expiry. */
+  payBy?: number;
   txHash?: Hex;
   lastError?: string;
   /** ms timestamp of the last failed attempt, for backoff. */
@@ -174,10 +178,12 @@ export type ExecutorConfig = {
   factory: Address;
   store: IntentStore;
   /**
-   * If set, only actions that pay an unpaid invoice in this InvoiceBook, for its exact amount, token,
-   * payee and no later than its due date, are accepted. Stops strangers spending the executor's gas.
+   * If set, only actions that pay an unpaid invoice in this InvoiceBook, for its exact amount, token and
+   * payee, with the merchant fallback exactly 90 days after its due date, are accepted. Stops strangers spending the executor's gas.
    */
   invoiceBook?: Address;
+  /** Also accept the old rule, where the fallback starts at the due date. Only for pay codes made on testnet before the change. */
+  acceptLegacyRule?: boolean;
   /** Most intents kept in "waiting" at once. Default 5,000. */
   maxWaiting?: number;
   /** After expiry, send a funded vault's balance to its fallback address. Default true. */
@@ -218,8 +224,9 @@ export function createExecutor(cfg: ExecutorConfig) {
     return a;
   }
 
-  async function checkInvoiceAction(action: Action): Promise<void> {
-    if (!cfg.invoiceBook) return;
+  /** Returns the invoice's due date. */
+  async function checkInvoiceAction(action: Action): Promise<bigint | undefined> {
+    if (!cfg.invoiceBook) return undefined;
     if (!isAddressEqual(action.target, cfg.invoiceBook)) throw new Error("this executor only runs invoice payments");
     let id: bigint;
     try {
@@ -237,7 +244,9 @@ export function createExecutor(cfg: ExecutorConfig) {
     if (inv.paid) throw new Error("invoice already paid");
     if (inv.amount !== action.amount || !isAddressEqual(inv.token, action.token)) throw new Error("action doesn't match the invoice amount or token");
     if (!isAddressEqual(inv.payee, action.fallbackTo)) throw new Error("fallback must be the invoice payee");
-    if (action.expiry > inv.expiry) throw new Error("action outlives the invoice");
+    const rules: FallbackRule[] = cfg.acceptLegacyRule ? [2, 1] : [2];
+    if (!rules.some((r) => action.expiry === fallbackDate(inv.expiry, r))) throw new Error("the merchant fallback must start 90 days after the invoice's due date");
+    return inv.expiry;
   }
 
   async function invoiceUnpayable(action: Action, nowSec: bigint): Promise<string | undefined> {
@@ -261,10 +270,11 @@ export function createExecutor(cfg: ExecutorConfig) {
     if (claimedVault && !isAddressEqual(vault, claimedVault)) throw new Error("vault does not match action and key");
     const existing = await cfg.store.get(vault);
     if (existing) return existing;
-    await checkInvoiceAction(action);
+    const due = await checkInvoiceAction(action);
+    if (due !== undefined && (await cfg.publicClient.getBlock()).timestamp > due) throw new Error("invoice past due");
     const waiting = (await cfg.store.all()).filter((i) => i.status === "waiting").length;
     if (waiting >= maxWaiting) throw new Error("executor is full; try again later");
-    const intent: Intent = { action, reclaimKey, vault, actionHash: hashAction(action), createdAt: Date.now(), status: "waiting" };
+    const intent: Intent = { action, reclaimKey, vault, actionHash: hashAction(action), createdAt: Date.now(), status: "waiting", payBy: due === undefined ? undefined : Number(due) };
     await cfg.store.put(intent);
     log(`registered ${vault}`);
     return intent;
@@ -288,9 +298,20 @@ export function createExecutor(cfg: ExecutorConfig) {
   async function process(intent: Intent, nowSec: bigint): Promise<Intent> {
     const done = ["executed", "closed", "expired", "swept"];
     if (done.includes(intent.status)) return intent;
+    const expired = nowSec > intent.action.expiry;
+    if (!expired) {
+      // Nothing for the executor to do before the fallback date, so don't spend a call on it.
+      if (intent.status === "failed" || intent.status === "pastDue") return intent;
+      if (nowSec > BigInt(intent.payBy ?? intent.action.expiry)) {
+        intent.status = "pastDue";
+        intent.lastError = "invoice past due; the payer can reclaim";
+        await cfg.store.put(intent);
+        return intent;
+      }
+    }
     const balance = await cfg.publicClient.readContract({ address: intent.action.token, abi: erc20Abi, functionName: "balanceOf", args: [intent.vault] });
 
-    if (nowSec > intent.action.expiry) {
+    if (expired) {
       if (balance === 0n || !sweepExpired) {
         intent.status = "expired";
       } else {
@@ -307,8 +328,6 @@ export function createExecutor(cfg: ExecutorConfig) {
       await cfg.store.put(intent);
       return intent;
     }
-    if (intent.status === "failed") return intent;
-
     const closed = await cfg.publicClient.readContract({ address: cfg.factory, abi: jauntFactoryAbi, functionName: "closed", args: [intent.vault] });
     if (closed) {
       intent.status = "closed";
@@ -378,7 +397,7 @@ export function createExecutor(cfg: ExecutorConfig) {
       if (receipt.status !== "success") throw new Error(`reclaim reverted in ${hash}`);
       const vault = predictVault(cfg.factory, await vaultCodeHash(), action, reclaimKey);
       const intent = await cfg.store.get(vault);
-      if (intent && (intent.status === "waiting" || intent.status === "failed")) {
+      if (intent && ["waiting", "failed", "pastDue"].includes(intent.status)) {
         intent.status = "closed";
         intent.txHash = hash;
         await cfg.store.put(intent);

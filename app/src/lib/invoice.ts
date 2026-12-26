@@ -1,5 +1,5 @@
 import { createPublicClient, http, keccak256, stringToHex, type Address, type Hex, type PublicClient } from "viem";
-import { DEFAULT_MAX_TIP, holdAction, invoiceAction, invoiceBookAbi, jauntFactoryViewAbi, predictVault, type Action, type PayKeys } from "@jaunt/sdk";
+import { DEFAULT_MAX_TIP, holdAction, invoiceBookAbi, invoicePayment, jauntFactoryViewAbi, predictVault, type Action, type PayKeys } from "@jaunt/sdk";
 import type { JauntChain } from "./chains";
 
 export type Invoice = {
@@ -49,21 +49,11 @@ export function planInvoicePayment(p: {
   codeHash: Hex;
   book: Address;
   invoice: Invoice;
-  keys: Pick<PayKeys, "reclaimKey" | "receiptKey">;
+  keys: Pick<PayKeys, "reclaimKey" | "receiptKey" | "rule">;
   maxTip?: bigint;
 }): PayPlan {
   const maxTip = p.maxTip ?? DEFAULT_MAX_TIP;
-  const action = invoiceAction({
-    book: p.book,
-    invoiceId: p.invoice.id,
-    token: p.invoice.token,
-    amount: p.invoice.amount,
-    maxTip,
-    receiptKey: p.keys.receiptKey,
-    // If the vault is never executed or reclaimed, the money still reaches the merchant after expiry.
-    fallbackTo: p.invoice.payee,
-    expiry: p.invoice.expiry,
-  });
+  const action = invoicePayment({ book: p.book, invoice: p.invoice, receiptKey: p.keys.receiptKey, rule: p.keys.rule, maxTip });
   return { action, vault: predictVault(p.factory, p.codeHash, action, p.keys.reclaimKey), fundAmount: p.invoice.amount + maxTip };
 }
 

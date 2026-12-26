@@ -4,7 +4,7 @@
 import { createPublicClient, createWalletClient, http, keccak256, parseEventLogs, parseUnits, stringToHex, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
-import { DEFAULT_MAX_TIP, hashAction, invoiceAction, invoiceBookAbi, newPayKeys, receiptFor, receiptProofInnerHash, reclaimInnerHash, transferAction } from "@jaunt/sdk";
+import { DEFAULT_MAX_TIP, hashAction, invoiceBookAbi, invoicePayment, newPayKeys, receiptFor, receiptProofInnerHash, reclaimInnerHash, transferAction } from "@jaunt/sdk";
 import { createExecutor, MemoryStore } from "@jaunt/executor";
 
 const e = (k: string) => {
@@ -36,7 +36,7 @@ tx(`1. invoice #${id} created (25 tUSDT)`, h);
 
 // 2. Payer makes a pay code; the Jaunt address is registered with the executor.
 const payer = newPayKeys();
-const a = invoiceAction({ book, invoiceId: id, token, amount: price, maxTip: DEFAULT_MAX_TIP, receiptKey: payer.receiptKey, fallbackTo: sim.account.address, expiry });
+const a = invoicePayment({ book, invoice: { id, token, payee: sim.account.address, amount: price, expiry }, receiptKey: payer.receiptKey, rule: payer.rule });
 const intent = await ex.register(a, payer.reclaimKey);
 console.log(`2. Jaunt address                     https://testnet.bscscan.com/address/${intent.vault}`);
 
@@ -63,7 +63,7 @@ console.log("5. receipt proof valid on chain; a forged proof is rejected");
 
 // 6. A second payer funds the same (now paid) invoice; the executor refuses, and the payer reclaims through the relay.
 const p2 = newPayKeys();
-const a2 = invoiceAction({ book, invoiceId: id, token, amount: price, maxTip: DEFAULT_MAX_TIP, receiptKey: p2.receiptKey, fallbackTo: sim.account.address, expiry });
+const a2 = invoicePayment({ book, invoice: { id, token, payee: sim.account.address, amount: price, expiry }, receiptKey: p2.receiptKey, rule: p2.rule });
 const v2 = (await import("@jaunt/sdk")).predictVault(factory, await ex.vaultCodeHash(), a2, p2.reclaimKey);
 h = await sim.writeContract({ address: token, abi: mintAbi, functionName: "mint", args: [v2, parseUnits("7", 18)] });
 await wait(h);

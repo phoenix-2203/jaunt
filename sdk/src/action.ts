@@ -134,7 +134,10 @@ const TRANSFER_ABI = [
   },
 ] as const;
 
-/** Action that pays invoice `invoiceId` in `book` and stores the payer's receipt commitment. */
+/**
+ * Low-level: use `invoicePayment`, which sets the fallback date and payee the same way everywhere.
+ * Action that pays invoice `invoiceId` in `book` and stores the payer's receipt commitment.
+ */
 export function invoiceAction(p: {
   book: Address;
   invoiceId: bigint;

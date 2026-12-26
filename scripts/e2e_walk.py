@@ -32,7 +32,7 @@ with sync_playwright() as p:
     expect(pg.get_by_text("matches the invoice")).to_be_visible(timeout=20000)
     pg.get_by_role("button", name="Make my pay code").click()
     code = pg.get_by_label("Your pay code").inner_text()
-    assert code.startswith("jaunt1-")
+    assert code.startswith("jaunt2-")
     pg.screenshot(path=f"{SHOTS}/2-code.png", full_page=True)
     pg.get_by_role("button", name="I saved it. Continue").click()
     pg.screenshot(path=f"{SHOTS}/3-fund.png", full_page=True)
@@ -76,6 +76,7 @@ with sync_playwright() as p:
     def balance(addr):
         data = "0x70a08231" + addr[2:].lower().rjust(64, "0")
         return int(rpc_call("eth_call", [{"to": token, "data": data}, "latest"]), 16)
+    # A code from before the 90-day rule: it must still work.
     code_b = "jaunt1-" + secrets.token_hex(32)
     pg3 = b.new_context().new_page()
     pg3.on("pageerror", lambda e: errors.append(str(e)))
@@ -92,6 +93,7 @@ with sync_playwright() as p:
     pg3.reload()
     pg3.get_by_label("Your pay code").fill(code_b)
     pg3.get_by_role("button", name="Use pay code").click()
+    expect(pg3.get_by_text("After that, it can go to the merchant.")).to_be_visible()
     pg3.get_by_label("Your BNB Chain address").fill(refund_to)
     pg3.get_by_role("button", name="Reclaim").click()
     try:
@@ -134,6 +136,21 @@ with sync_playwright() as p:
     expect(pw.get_by_text(re.compile(r"Invoice #\d+ is live"))).to_be_visible(timeout=60000)
     pw.get_by_role("link", name="Open pay page").click()
     expect(pw.get_by_text("12.50 tUSDT")).to_be_visible(timeout=20000)
+
+    # Four days later the invoice is past due: the same payer is told not to send, and how long they have.
+    from datetime import datetime, timedelta
+    pw.get_by_role("button", name="Make my pay code").click()
+    pw.get_by_role("button", name="I saved it. Continue").click()
+    expect(pw.get_by_role("button", name="Simulate the ZEC swap")).to_be_visible(timeout=20000)
+    due = pw.locator("dt", has_text="Due by").locator("xpath=following-sibling::dd").inner_text()
+    due_at = datetime.strptime(due.replace(" at ", ", ").replace("Sept", "Sep"), "%d %b %Y, %H:%M")
+    last_day = (due_at + timedelta(days=90)).strftime("%-d %b %Y").replace("Sep ", "Sept ")
+    pw.clock.set_fixed_time(due_at + timedelta(days=4))
+    pw.reload()
+    expect(pw.get_by_text("past its due date")).to_be_visible(timeout=20000)
+    expect(pw.get_by_text(f"take it back before {last_day}")).to_be_visible()
+    expect(pw.get_by_role("button", name="Simulate the ZEC swap")).to_have_count(0)
+    pw.screenshot(path=f"{SHOTS}/9-past-due.png", full_page=True)
 
     # Accessibility (axe-core, WCAG 2 A/AA) and phone overflow on every page, light and dark.
     axe = os.path.join(os.path.dirname(__file__), "..", "node_modules", "axe-core", "axe.min.js")

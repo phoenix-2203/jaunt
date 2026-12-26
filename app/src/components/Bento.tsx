@@ -52,7 +52,7 @@ function PayCodeMock() {
   return (
     <div className="mock" aria-hidden>
       <div className="mock-label">Your pay code · keep it</div>
-      <div className="mock-code">jaunt1-7f3a91c2-…-c09e</div>
+      <div className="mock-code">jaunt2-7f3a91c2-…-c09e</div>
       <div className="mock-check">
         <i className={s ? "box on" : "box"} />I saved it
       </div>
@@ -165,7 +165,7 @@ const CARDS: Card[] = [
     run: "Once the USDT lands, an executor runs the payment and keeps a 0.02 tip. Anyone else may run it too.",
     mock: () => <TrackerMock />,
     sheet: {
-      points: ["The one-time address can only pay the committed invoice", "No owner, admin, pause or upgrade path", "Money that can't pay goes back on the payer's signature", "After the due date, unrun money goes to the merchant"],
+      points: ["The one-time address can only pay the committed invoice", "No owner, admin, pause or upgrade path", "Money that can't pay goes back on the payer's signature", "Stuck money is the payer's alone until 90 days after the due date"],
       stat: ["317,427", "gas to settle through a new address"],
       primary: ["Watch it on testnet", "/app"],
       secondary: ["See the factory", "https://github.com/phoenix-2203/JAUNT/blob/main/contracts/contracts/JauntFactory.sol"],

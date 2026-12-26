@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { network } from "hardhat";
 import { keccak256, toHex, parseUnits, type Address } from "viem";
 import { privateKeyToAccount, generatePrivateKey } from "viem/accounts";
-import { invoiceAction, transferAction } from "@jaunt/sdk";
+import { fallbackDate, invoiceAction, transferAction } from "@jaunt/sdk";
 import { createExecutor, MemoryStore } from "@jaunt/executor";
 
 describe("executor policy", async () => {
@@ -28,7 +28,7 @@ describe("executor policy", async () => {
   }
   const key = () => privateKeyToAccount(generatePrivateKey()).address as Address;
   const pay = (id: bigint, k: Address, expiry: bigint, over: Partial<Parameters<typeof invoiceAction>[0]> = {}) =>
-    invoiceAction({ book: book.address, invoiceId: id, token: usd.address, amount: price, maxTip: tip, receiptKey: k, fallbackTo: M, expiry, ...over });
+    invoiceAction({ book: book.address, invoiceId: id, token: usd.address, amount: price, maxTip: tip, receiptKey: k, fallbackTo: M, expiry: fallbackDate(expiry), ...over });
   const nonce = () => publicClient.getTransactionCount({ address: executorWallet.account.address });
 
   it("refuses actions that aren't a matching invoice payment", async () => {
@@ -38,13 +38,14 @@ describe("executor policy", async () => {
     await assert.rejects(ex.register(transferAction({ token: usd.address, to: M, amount: price, maxTip: tip, ref: keccak256(toHex("r")), expiry }), k), /only runs invoice payments/);
     await assert.rejects(ex.register(pay(id, k, expiry, { amount: price - 1n }), k), /amount or token/);
     await assert.rejects(ex.register(pay(id, k, expiry, { fallbackTo: payerWallet.account.address }), k), /payee/);
-    await assert.rejects(ex.register(pay(id, k, expiry + 1n), k), /outlives/);
+    // The fallback must start exactly 90 days after the due date: not a second off, and not the old rule.
+    for (const e of [expiry, fallbackDate(expiry) - 1n, fallbackDate(expiry) + 1n]) await assert.rejects(ex.register(pay(id, k, expiry, { expiry: e }), k), /90 days after/);
     await assert.rejects(ex.register(pay(999n, k, expiry), k), /no such invoice/);
     const ok = await ex.register(pay(id, k, expiry), k);
     assert.equal(ok.status, "waiting");
   });
 
-  it("stops retrying when the invoice was paid another way, and sweeps after expiry", async () => {
+  it("stops retrying when the invoice was paid another way, and sweeps 90 days after the due date", async () => {
     const ex = make();
     const { id, expiry } = await invoice();
     const a = key();
@@ -61,8 +62,8 @@ describe("executor policy", async () => {
     out = await ex.tick();
     assert.equal(await nonce(), before, "no retries for a permanent failure");
 
-    // After expiry the stuck payment goes to the merchant as credit.
-    await networkHelpers.time.increaseTo(expiry + 1n);
+    // 90 days after the due date the stuck payment goes to the merchant as credit.
+    await networkHelpers.time.increaseTo(fallbackDate(expiry) + 1n);
     const merchantBefore = await usd.read.balanceOf([M]);
     out = await ex.tick();
     const failedVault = st(ia.vault) === "swept" ? ia.vault : ib.vault;

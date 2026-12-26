@@ -2,7 +2,7 @@ import { isAddress, type Address } from "viem";
 import { zecToBscQuoteBody } from "@jaunt/sdk";
 import { CHAINS, isDeployed } from "@/lib/chains";
 import { planInvoicePayment, readInvoice, vaultCodeHash } from "@/lib/invoice";
-import { bad, clientKey, json, limited, oneClick } from "@/lib/server";
+import { bad, clientKey, json, limited, oneClick, ruleFrom } from "@/lib/server";
 
 /**
  * Builds a real 1Click EXACT_OUTPUT quote that pays the payer's Jaunt vault on BNB Smart Chain.
@@ -17,6 +17,8 @@ export async function POST(req: Request) {
   if (!isDeployed(c)) return bad("Jaunt isn't deployed on BNB Smart Chain yet.", 503);
   if (!/^\d+$/.test(b.invoiceId ?? "")) return bad("invoiceId must be a number.");
   if (!isAddress(b.reclaimKey ?? "") || !isAddress(b.receiptKey ?? "")) return bad("reclaimKey and receiptKey must be addresses.");
+  const rule = ruleFrom(b.rule, c.id);
+  if (!rule) return bad("This pay code can't be used on this network.");
   const refundTo = String(b.refundTo ?? "").trim();
   if (!/^(u1|t1|t3)[0-9a-zA-Z]{20,}$/.test(refundTo)) return bad("refundTo must be a Zcash address (u1… or t1…).");
 
@@ -33,7 +35,7 @@ export async function POST(req: Request) {
     codeHash: await vaultCodeHash(c, c.factory),
     book: c.book,
     invoice,
-    keys: { reclaimKey: b.reclaimKey as Address, receiptKey: b.receiptKey as Address },
+    keys: { reclaimKey: b.reclaimKey as Address, receiptKey: b.receiptKey as Address, rule },
   });
   // 1Click refunds on Zcash if the swap can't complete before this time.
   const deadline = new Date(Math.min(Date.now() + 2 * 3600_000, Number(invoice.expiry) * 1000 - 45 * 60_000));

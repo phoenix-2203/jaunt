@@ -2,7 +2,7 @@ import { isAddress, type Address } from "viem";
 import { CHAINS, isDeployed } from "@/lib/chains";
 import { erc20Abi, planInvoicePayment, publicClient, readInvoice, vaultCodeHash } from "@/lib/invoice";
 import { simulatorWallet } from "@/lib/simulator";
-import { bad, clientKey, json, limited } from "@/lib/server";
+import { bad, clientKey, json, limited, ruleFrom } from "@/lib/server";
 
 /** Testnet stand-in for the swap landing: mints exactly the vault's funding amount in TestUSD. */
 export async function POST(req: Request) {
@@ -13,6 +13,8 @@ export async function POST(req: Request) {
   const b = (await req.json().catch(() => null)) as Record<string, string> | null;
   if (!b || !/^\d+$/.test(b.invoiceId ?? "")) return bad("invoiceId must be a number.");
   if (!isAddress(b.reclaimKey ?? "") || !isAddress(b.receiptKey ?? "")) return bad("reclaimKey and receiptKey must be addresses.");
+  const rule = ruleFrom(b.rule, c.id);
+  if (!rule) return bad("This pay code can't be used on this network.");
   const invoice = await readInvoice(c, c.book, BigInt(b.invoiceId)).catch(() => null);
   if (!invoice) return bad("No such invoice.", 404);
   if (invoice.paid) return bad("This invoice is already paid.", 409);
@@ -21,7 +23,7 @@ export async function POST(req: Request) {
     codeHash: await vaultCodeHash(c, c.factory),
     book: c.book,
     invoice,
-    keys: { reclaimKey: b.reclaimKey as Address, receiptKey: b.receiptKey as Address },
+    keys: { reclaimKey: b.reclaimKey as Address, receiptKey: b.receiptKey as Address, rule },
   });
   try {
     const pc = publicClient(c);

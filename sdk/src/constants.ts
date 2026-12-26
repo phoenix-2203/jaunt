@@ -19,5 +19,5 @@ export const ZEC_DECIMALS = 8;
 /** Default executor tip: 0.02 USDT (18 decimals). A fork run measured ~317k gas for deploy + invoice payment. */
 export const DEFAULT_MAX_TIP = 20_000_000_000_000_000n;
 
-/** Default window before leftover funds fall back to the payee: 90 days. */
-export const DEFAULT_FALLBACK_SECONDS = 90n * 24n * 60n * 60n;
+/** How long after an invoice's due date the payer alone can move stuck money: 90 days. Then it can go to the merchant. */
+export const FALLBACK_DELAY_SECONDS = 90n * 24n * 60n * 60n;

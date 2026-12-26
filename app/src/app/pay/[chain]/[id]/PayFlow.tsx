@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Address, Hex } from "viem";
 import QRCode from "qrcode";
 import { getNoirWallet } from "@noir-wallet/sdk";
-import { assertQuote, jauntFactoryViewAbi, newPayKeys, ONE_CLICK_ASSETS, payKeysFromCode, refundWalletFromCode, zip321Uri, type OneClickQuote, type OneClickQuoteResponse, type PayKeys } from "@jaunt/sdk";
+import { assertQuote, jauntFactoryViewAbi, newPayKeys, ONE_CLICK_ASSETS, payKeysFromCode, refundWalletFromCode, zip321Uri, type FallbackRule, type OneClickQuote, type OneClickQuoteResponse, type PayKeys } from "@jaunt/sdk";
 import { CHAINS, isDeployed } from "@/lib/chains";
 import { erc20Abi, memoHash, planInvoicePayment, publicClient, readInvoice, vaultCodeHash, type Invoice, type PayPlan } from "@/lib/invoice";
 import { fmtAmount, fmtDate, fmtDuration, short } from "@/lib/format";
@@ -15,7 +15,7 @@ type Track = { swap?: string; vaultBalance?: bigint; closed?: boolean; paid?: bo
 const storeKey = (chainId: number, id: string) => `jaunt:pay:${chainId}:${id}`;
 const quoteKey = (chainId: number, id: string) => `jaunt:quote:${chainId}:${id}`;
 
-export function PayFlow({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: string }) {
+export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97; invoiceId: string; newCodeRule: FallbackRule }) {
   const c = CHAINS[chainId];
   const [note, setNote] = useState("");
   useEffect(() => {
@@ -130,7 +130,7 @@ export function PayFlow({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
   // Tell the executor about this vault (through the app, so it never sees the payer's IP).
   const [registerError, setRegisterError] = useState("");
   useEffect(() => {
-    if (!plan || !keys || !saved || registered !== "no") return;
+    if (!plan || !keys || !saved || expired || registered !== "no") return;
     if (!c.executorUrl) return setRegistered("skipped");
     fetch("/api/register", {
       method: "POST",
@@ -144,7 +144,7 @@ export function PayFlow({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
         setRegistered("skipped");
       })
       .catch(() => setRegistered("skipped"));
-  }, [plan, keys, saved, registered, c.executorUrl, chainId]);
+  }, [plan, keys, saved, expired, registered, c.executorUrl, chainId]);
 
   /**
    * 1Click publishes a swap's refund address, so by default it is a one-time address made from the pay
@@ -156,7 +156,7 @@ export function PayFlow({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
     const r = await fetch("/api/quote", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ invoiceId, reclaimKey: keys.reclaimKey, receiptKey: keys.receiptKey, refundTo: refund }),
+      body: JSON.stringify({ invoiceId, reclaimKey: keys.reclaimKey, receiptKey: keys.receiptKey, rule: keys.rule, refundTo: refund }),
     });
     const b = await r.json();
     if (!r.ok) throw new Error(b.error ?? "Quote failed.");
@@ -225,7 +225,7 @@ export function PayFlow({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
       const r = await fetch("/api/simulate", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ invoiceId, reclaimKey: keys.reclaimKey, receiptKey: keys.receiptKey }),
+        body: JSON.stringify({ invoiceId, reclaimKey: keys.reclaimKey, receiptKey: keys.receiptKey, rule: keys.rule }),
       });
       const b = await r.json();
       if (!r.ok) throw new Error(b.error ?? "Simulator failed.");
@@ -337,13 +337,13 @@ export function PayFlow({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
             Jaunt makes a one-time code for this payment. It never leaves this browser. With it you can get the money back if the swap stalls, and prove later that you paid,
             without showing your wallet.
           </p>
-          <button className="btn primary" onClick={() => setKeys(newPayKeys())}>
+          <button className="btn primary" onClick={() => setKeys(newPayKeys(newCodeRule))}>
             Make my pay code
           </button>
           <details>
             <summary>I already have a pay code for this invoice</summary>
             <div className="inline">
-              <input value={restoreInput} onChange={(e) => setRestoreInput(e.target.value)} placeholder="jaunt1-…" aria-label="Pay code" />
+              <input value={restoreInput} onChange={(e) => setRestoreInput(e.target.value)} placeholder="jaunt2-…" aria-label="Pay code" />
               <button className="btn" onClick={restore}>
                 Use it
               </button>
@@ -379,7 +379,7 @@ export function PayFlow({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
         </section>
       )}
 
-      {keys && saved && plan && !isPaid && (
+      {keys && saved && plan && !isPaid && !expired && (
         <section className="card">
           <h2>2. Pay from shielded ZEC</h2>
           <dl className="rows">
@@ -487,7 +487,7 @@ export function PayFlow({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
                     : "Checking…"
               }
             />
-            <Step done={isPaid} active={Boolean(track.closed)} label="Invoice paid on chain" detail={paidByMe ? "The merchant has been paid." : duplicate ? "Another payment settled this invoice first" : registered === "yes" ? "An executor is watching this address" : "Anyone can execute once funded"} />
+            <Step done={isPaid} active={Boolean(track.closed)} label="Invoice paid on chain" detail={paidByMe ? "The merchant has been paid." : duplicate ? "Another payment settled this invoice first" : expired ? "The due date passed first" : registered === "yes" ? "An executor is watching this address" : "Anyone can execute once funded"} />
           </ol>
           {paidByMe && (
             <a className="btn primary" href={`/receipt/${c.key}/${invoiceId}`}>
@@ -499,7 +499,13 @@ export function PayFlow({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
               The swap didn't go through. Your ZEC goes back to this payment's one-time Zcash wallet. <a href={`/reclaim/${c.key}/${invoiceId}`}>Open it with your pay code</a>.
             </p>
           )}
-          {!isPaid && (
+          {!isPaid && expired && (
+            <p className="notice">
+              This invoice is past its due date, so it can't be paid any more. Don't send money. If you already did, take it back before {fmtDate(plan.action.expiry)}. After that, it can go to the merchant.{" "}
+              <a href={`/reclaim/${c.key}/${invoiceId}`}>Take it back</a>.
+            </p>
+          )}
+          {!isPaid && !expired && (
             <p className="muted small">
               Need the money back before it executes? <a href={`/reclaim/${c.key}/${invoiceId}`}>Reclaim with your pay code</a>.
             </p>
@@ -507,7 +513,7 @@ export function PayFlow({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
           {duplicate && (track.vaultBalance ?? 0n) > 0n && (
             <div className="stack">
               <p className="notice">
-                Your {fmtAmount(track.vaultBalance!, c.tokenDecimals)} {c.tokenSymbol} can't go to the merchant twice. It's waiting at your Jaunt address. Take it back before {fmtDate(invoice.expiry)}; after that it can go to the merchant.
+                Your {fmtAmount(track.vaultBalance!, c.tokenDecimals)} {c.tokenSymbol} can't go to the merchant twice. It's waiting at your Jaunt address. Take it back before {fmtDate(plan.action.expiry)}. After that, it can go to the merchant.
               </p>
               <a className="btn primary" href={`/reclaim/${c.key}/${invoiceId}`}>
                 Take it back

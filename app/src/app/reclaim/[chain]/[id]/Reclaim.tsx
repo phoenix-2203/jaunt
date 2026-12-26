@@ -6,7 +6,7 @@ import { isAddress, keccak256, stringToHex, type Address, type Hex } from "viem"
 import { privateKeyToAccount } from "viem/accounts";
 import { CHAINS, isDeployed } from "@/lib/chains";
 import { erc20Abi, planHold, planInvoicePayment, publicClient, readInvoice, RELAY_TIP, vaultCodeHash, type Invoice } from "@/lib/invoice";
-import { fmtAmount, short } from "@/lib/format";
+import { fmtAmount, fmtDate, short } from "@/lib/format";
 import { usePayCode } from "@/components/usePayCode";
 import { PayCodeInput } from "@/components/PayCodeInput";
 import { RefundWallet } from "./RefundWallet";
@@ -140,7 +140,7 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
       const r = await fetch("/api/rescue-quote", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ invoiceId, reclaimKey: keys!.reclaimKey, receiptKey: keys!.receiptKey, from, zcashAddress }),
+        body: JSON.stringify({ invoiceId, reclaimKey: keys!.reclaimKey, receiptKey: keys!.receiptKey, rule: keys!.rule, from, zcashAddress }),
       });
       const b = await r.json();
       if (!r.ok) throw new Error(b.error ?? "Quote failed.");
@@ -231,6 +231,13 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
       ) : (
         <section className="card">
           <h2>{wantsBnb ? "Send it back to you" : "Take it back as private ZEC"}</h2>
+          <p className="notice">
+            {from === "hold"
+              ? "Only your pay code can move this money. There's no deadline."
+              : Date.now() / 1000 <= Number(plan.action.expiry)
+                ? `Take it back before ${fmtDate(plan.action.expiry)}. After that, it can go to the merchant.`
+                : "The time to take it back has run out, so it can go to the merchant at any moment. It's still here: take it back now."}
+          </p>
           <p>
             Your pay code signs a new instruction for this address. A relay submits it and keeps 0.02 {c.tokenSymbol} for gas, so you need no BNB.
             {!wantsBnb && " NEAR Intents then swaps it to ZEC and sends it to a shielded address."}

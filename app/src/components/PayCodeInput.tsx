@@ -13,7 +13,7 @@ export function PayCodeInput({ onCode, error }: { onCode: (code: string) => void
     >
       <label className="field">
         <span>Your pay code</span>
-        <input value={v} onChange={(e) => setV(e.target.value)} placeholder="jaunt1-…" autoComplete="off" spellCheck={false} />
+        <input value={v} onChange={(e) => setV(e.target.value)} placeholder="jaunt2-…" autoComplete="off" spellCheck={false} />
         <small>It stays in this browser. Nothing is sent anywhere until you sign.</small>
       </label>
       <div>

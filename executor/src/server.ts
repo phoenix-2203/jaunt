@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage } from "node:http";
 import { createPublicClient, createWalletClient, http, isAddress, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { bsc, bscTestnet } from "viem/chains";
+import { FALLBACK_DELAY_SECONDS } from "@jaunt/sdk";
 import { createExecutor, parseAction } from "./executor.ts";
 import { FileStore } from "./store.ts";
 
@@ -46,6 +47,7 @@ const executor = createExecutor({
   factory,
   store,
   invoiceBook,
+  acceptLegacyRule: chain.id === 97,
   maxWaiting: Number(process.env.MAX_WAITING ?? 5000),
   log: (m) => console.log(new Date().toISOString(), m),
 });
@@ -90,7 +92,7 @@ createServer(async (req, res) => {
       return void res.writeHead(200, { "content-type": "application/json" }).end(json(intent));
     }
     if (req.method === "GET" && req.url === "/health") {
-      return void res.writeHead(200, { "content-type": "application/json" }).end(json({ ok: true, chainId: chain.id, factory, invoiceBook: invoiceBook ?? null, executor: account.address }));
+      return void res.writeHead(200, { "content-type": "application/json" }).end(json({ ok: true, chainId: chain.id, factory, invoiceBook: invoiceBook ?? null, executor: account.address, fallbackDelaySeconds: Number(FALLBACK_DELAY_SECONDS) }));
     }
     res.writeHead(404).end();
   } catch (e) {

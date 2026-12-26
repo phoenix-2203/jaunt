@@ -357,8 +357,8 @@ export default async function Home() {
               <summary>What if the swap fails or lands late?</summary>
               <p>
                 If the swap fails, NEAR Intents refunds your ZEC to a one-time shielded address made from your pay code. If the USDT lands but can't pay the invoice, because
-                someone else paid it first for example, your pay code takes it back as ZEC or as USDT. You need no BNB; the relay keeps 0.02 USDT. Do it before the due date: after
-                that, the money can go to the merchant as credit.
+                someone else paid it first for example, your pay code takes it back as ZEC or as USDT. You need no BNB; the relay keeps 0.02 USDT. You have until
+                90 days after the due date. After that, the money can go to the merchant as credit.
               </p>
             </details>
             <details>

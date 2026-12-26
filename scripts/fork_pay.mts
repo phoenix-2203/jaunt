@@ -7,7 +7,7 @@ import { writeFileSync } from "node:fs";
 import { createPublicClient, createTestClient, createWalletClient, http, parseAbi, parseEther, formatEther, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { bsc } from "viem/chains";
-import { BSC_USD, DEFAULT_MAX_TIP, invoiceAction, invoiceBookAbi, jauntFactoryViewAbi, newPayKeys, predictVault } from "@jaunt/sdk";
+import { BSC_USD, DEFAULT_MAX_TIP, invoiceBookAbi, invoicePayment, jauntFactoryViewAbi, newPayKeys, predictVault } from "@jaunt/sdk";
 
 const env = (k: string) => {
   const v = process.env[k];
@@ -36,7 +36,7 @@ const count = (await pc.readContract({ address: book, abi: invoiceBookAbi, funct
 const invoiceId = count - 1n;
 
 const keys = newPayKeys();
-const action = invoiceAction({ book, invoiceId, token: BSC_USD, amount, maxTip: DEFAULT_MAX_TIP, receiptKey: keys.receiptKey, fallbackTo: merchant, expiry });
+const action = invoicePayment({ book, invoice: { id: invoiceId, token: BSC_USD, payee: merchant, amount, expiry }, receiptKey: keys.receiptKey, rule: keys.rule });
 const codeHash = (await pc.readContract({ address: factory, abi: jauntFactoryViewAbi, functionName: "vaultCodeHash" })) as Hex;
 const vault = predictVault(factory, codeHash, action, keys.reclaimKey);
 const ser = (a: typeof action) => Object.fromEntries(Object.entries(a).map(([k, v]) => [k, typeof v === "bigint" ? v.toString() : v]));

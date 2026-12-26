@@ -45,6 +45,6 @@ export function refundPhraseFromSecret(secret: Hex): string {
 }
 
 export async function refundWalletFromCode(code: string): Promise<RefundWallet> {
-  const phrase = refundPhraseFromSecret(parsePayCode(code));
+  const phrase = refundPhraseFromSecret(parsePayCode(code).secret);
   return { phrase, address: await zcashAddressFromSeed(mnemonicToSeedSync(phrase)) };
 }
