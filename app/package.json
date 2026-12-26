@@ -14,7 +14,7 @@
     "@fontsource-variable/dm-sans": "^5.3.1",
     "@fontsource-variable/martian-mono": "^5.3.1",
     "@jaunt/sdk": "0.1.0",
-    "@noir-wallet/sdk": "2.1.0",
+    "@noir-wallet/sdk": "2.2.1",
     "next": "^16.5.3",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",

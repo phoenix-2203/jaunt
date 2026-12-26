@@ -108,7 +108,7 @@ Deposit and intent addresses are an existing pattern (Daimo Pay, Relay, Eco). Wh
 | Tech | What it does here | Where |
 |---|---|---|
 | Shielded ZEC | The payer pays from their shielded balance; refunds go to their unified address | [`PayFlow.tsx`](app/src/app/pay/%5Bchain%5D/%5Bid%5D/PayFlow.tsx) |
-| Noir Wallet | One-click pay: connect, use the payer's shielded address for refunds, send exactly the quoted ZEC with `fundingSource: "shielded"` | `payWithNoir` in [`PayFlow.tsx`](app/src/app/pay/%5Bchain%5D/%5Bid%5D/PayFlow.tsx), `@noir-wallet/sdk` 2.1.0 |
+| Noir Wallet | One-click pay: connect, use the payer's shielded address for refunds, send exactly the quoted ZEC with `fundingSource: "shielded"` | `payWithNoir` in [`PayFlow.tsx`](app/src/app/pay/%5Bchain%5D/%5Bid%5D/PayFlow.tsx), `@noir-wallet/sdk` 2.2.1 |
 | ZIP-321 | Payment QR and link for any Zcash wallet | [`sdk/src/zip321.ts`](sdk/src/zip321.ts) |
 | NEAR Intents 1Click | Exact-output ZEC → BSC-USD quote to the Jaunt address, status tracking, deposit hint | [`sdk/src/oneclick.ts`](sdk/src/oneclick.ts), [`app/src/app/api/quote/route.ts`](app/src/app/api/quote/route.ts) |
 | BNB Smart Chain | CREATE2 Jaunt addresses, invoice settlement in BSC-USD, receipt verification, gas cheap enough for a 0.02 USDT tip (about $0.01 per execution at 0.05 gwei) | [`contracts/contracts/`](contracts/contracts) |
