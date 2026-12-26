@@ -3,7 +3,7 @@
 Every claim Jaunt makes, with the evidence. Check them all with one command:
 
 ```sh
-./scripts/verify-claims.sh              # contract, SDK and executor tests, about 3 minutes
+./scripts/verify-claims.sh              # contract, SDK, executor and app tests, about 3 minutes
 BSC_RPC_URL=https://bsc-rpc.publicnode.com ./scripts/verify-claims.sh   # also forks real BSC-USD
 ./scripts/verify-claims.sh --e2e        # also the browser walk on a local chain
 ```
@@ -41,6 +41,8 @@ The script runs the tests named below (listed in `scripts/claims.json`) and fail
 | F9 | Real shielded ZEC has paid a real BNB Smart Chain invoice in USDT, and every leg can be checked. | `npm run verify:mainnet`: Zcash transaction with no transparent inputs, NEAR Intents status, delivery of the full 2.02 USDT to the one-time address, and the invoice paid from it (invoice #0, Dec 26, 2026) |
 | F10 | On mainnet, a duplicate payment was taken back as shielded ZEC by a payer who needed no BNB. | `npm run verify:mainnet`, "the second takes the money back" (invoice #4, Dec 26, 2026) |
 | F11 | On mainnet, a stranger who ran Jaunt's transactions first got the 0.02 tip and nothing else. | `npm run verify:mainnet` (invoices #1 and #4, and the reclaim, were run by contract `0x6168f573415c22cFBEEE09e1182449FEAd6883A9`) |
+| F12 | Two windows of one browser can each make a pay code for the same invoice, and neither is lost. The receipt page finds the code that paid, and the reclaim page the one holding money. | `app/test/codestore.test.ts`; `scripts/e2e_mistakes.py` in `./scripts/e2e-local.sh` |
+| F13 | A payment that is too small, too large or too late comes back with the pay code; an invoice is only ever paid its exact amount. | `scripts/e2e_mistakes.py` on a local chain; `scripts/testnet-mistakes.mts` through the live relay on testnet (Dec 26, 2026). Not yet tried with real money |
 | F4 | Every page meets WCAG 2.1 AA checks in light and dark mode, and fits a 375 px phone. | axe-core step in `scripts/e2e_walk.py` |
 | F5 | Malformed input to any API route or executor endpoint gets a clean error, never a crash. | `scripts/api_fuzz.py` |
 
@@ -65,3 +67,4 @@ The script runs the tests named below (listed in `scripts/claims.json`) and fail
 
 - A real refund to a one-time address, restored from its 24 words in a Zcash wallet.
 - A payment by someone other than the builder.
+- A late or wrong-sized payment taken back on mainnet (done on testnet, F13).

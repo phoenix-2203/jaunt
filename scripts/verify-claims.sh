@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the tests behind every claim in CLAIMS.md and prints each claim with pass or fail.
-#   ./scripts/verify-claims.sh            contract, SDK and executor tests (about 3 minutes)
+#   ./scripts/verify-claims.sh            contract, SDK, executor and app tests (about 3 minutes)
 #   BSC_RPC_URL=… ./scripts/verify-claims.sh   also the fork tests on real BSC-USD (C10)
 #   ./scripts/verify-claims.sh --e2e      also the browser walk on a local chain (needs Playwright)
 set -uo pipefail
@@ -12,9 +12,9 @@ if [ -n "${BSC_RPC_URL:-}" ]; then
   echo "running fork tests on real BSC-USD…"
   (cd contracts && npm run test:fork 2>&1) | sed 's/\x1b\[[0-9;]*m//g' >>"$OUT"
 fi
-echo "running SDK and executor tests…"
+echo "running SDK, executor and app tests…"
 UNIT_FAILED=
-for w in sdk executor; do
+for w in sdk executor app; do
   LOG=$(mktemp)
   if npm test --workspace $w -- --test-reporter=tap >"$LOG" 2>&1; then echo "$w: pass"; else echo "$w: FAIL"; UNIT_FAILED="$UNIT_FAILED $w"; fi
   sed -n 's/^ok [0-9]* - /    ✔ /p' "$LOG" >>"$OUT"
