@@ -192,6 +192,7 @@ To deploy and run it yourself on BNB testnet or mainnet, follow [docs/DEPLOY.md]
 - Merchant notifications when an invoice is paid.
 - 1Click's confidential mode, once Jaunt has a partner key.
 - Invoices in more BNB Chain stablecoins.
+- An outside audit, before suggesting anything beyond small amounts.
 
 ## Team
 
