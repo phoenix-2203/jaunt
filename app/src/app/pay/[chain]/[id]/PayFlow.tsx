@@ -4,16 +4,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Address, Hex } from "viem";
 import QRCode from "qrcode";
 import { getNoirWallet } from "@noir-wallet/sdk";
-import { assertQuote, jauntFactoryViewAbi, newPayKeys, ONE_CLICK_ASSETS, payKeysFromCode, refundWalletFromCode, zip321Uri, type FallbackRule, type OneClickQuote, type OneClickQuoteResponse, type PayKeys } from "@jaunt/sdk";
+import { assertQuote, jauntFactoryViewAbi, newPayKeys, ONE_CLICK_ASSETS, payKeysFromCode, receiptFor, refundWalletFromCode, zip321Uri, type FallbackRule, type OneClickQuote, type OneClickQuoteResponse, type PayKeys } from "@jaunt/sdk";
 import { CHAINS, isDeployed } from "@/lib/chains";
-import { erc20Abi, memoHash, planInvoicePayment, publicClient, readInvoice, vaultCodeHash, type Invoice, type PayPlan } from "@/lib/invoice";
+import { erc20Abi, memoHash, planInvoicePayment, publicClient, readInvoice, RELAY_TIP, vaultCodeHash, type Invoice, type PayPlan } from "@/lib/invoice";
 import { fmtAmount, fmtDate, fmtDuration, short } from "@/lib/format";
+import { browserStores, codeThatPaid, keepCode, keptCodes, setTabCode, tabCode, type KeptCode } from "@/lib/codestore";
+import { CodePicker } from "@/components/CodePicker";
+import { RescueDemo } from "./RescueDemo";
 
 type Quote = { vault: Address; fundAmount: string; quote: OneClickQuote; deadline: string };
 type Track = { swap?: string; vaultBalance?: bigint; closed?: boolean; paid?: boolean; receipt?: Hex; checkedAt?: number };
-
-const storeKey = (chainId: number, id: string) => `jaunt:pay:${chainId}:${id}`;
-const quoteKey = (chainId: number, id: string) => `jaunt:quote:${chainId}:${id}`;
 
 export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97; invoiceId: string; newCodeRule: FallbackRule }) {
   const c = CHAINS[chainId];
@@ -63,64 +63,85 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
     };
   }, [c, invoiceId]);
 
-  // Restore a pay code kept on this device for this invoice.
+  // The pay codes kept on this device for this invoice: one entry each, so windows never overwrite one another.
+  const [codes, setCodes] = useState<KeptCode[]>([]);
   useEffect(() => {
-    try {
-      const kept = localStorage.getItem(storeKey(chainId, invoiceId)) ?? sessionStorage.getItem(storeKey(chainId, invoiceId));
-      if (kept) {
-        setKeys(payKeysFromCode(kept));
-        setSaved(true);
-        // A quote you may already have paid: show it again rather than issue a new deposit address.
-        const q = localStorage.getItem(quoteKey(chainId, invoiceId)) ?? sessionStorage.getItem(quoteKey(chainId, invoiceId));
-        if (q) {
-          const parsed = JSON.parse(q) as Quote & { noirTx?: string };
-          if (new Date(parsed.deadline).getTime() > Date.now() - 6 * 3600_000) {
-            setQuote(parsed);
-            if (parsed.noirTx) setNoirTx(parsed.noirTx);
-          }
-        }
-      }
-    } catch {
-      /* storage blocked: the payer keeps the code themselves */
-    }
+    const load = () => setCodes(keptCodes(chainId, invoiceId, browserStores()));
+    load();
+    window.addEventListener("storage", load);
+    return () => window.removeEventListener("storage", load);
   }, [chainId, invoiceId]);
+  const payable = codes.filter((k) => !k.demo);
+  const paidWith = invoice && codeThatPaid(codes, track.receipt ?? invoice.receipt, (k) => receiptFor(invoice.id, k.receiptKey));
 
+  // Pick up where this browser left off: this tab's own code, else the one that paid, else one already sent from, else the newest.
+  const restored = useRef(false);
   useEffect(() => {
-    if (!quote) return;
-    try {
-      const v = JSON.stringify({ ...quote, noirTx: noirTx || undefined });
-      sessionStorage.setItem(quoteKey(chainId, invoiceId), v);
-      if (localStorage.getItem(storeKey(chainId, invoiceId))) localStorage.setItem(quoteKey(chainId, invoiceId), v);
-    } catch {
-      /* ignore */
-    }
-  }, [quote, noirTx, chainId, invoiceId]);
+    if (!invoice || restored.current) return;
+    restored.current = true;
+    const stores = browserStores();
+    const kept = keptCodes(chainId, invoiceId, stores).filter((k) => !k.demo);
+    const tab = tabCode(chainId, invoiceId, stores);
+    const use =
+      kept.find((k) => k.id === tab) ??
+      (invoice.paid ? codeThatPaid(kept, invoice.receipt, (k) => receiptFor(invoice.id, k.receiptKey)) : undefined) ??
+      kept.find((k) => k.quote?.noirTx) ??
+      kept[0];
+    if (!use) return;
+    setTabCode(chainId, invoiceId, stores, use.id);
+    setKeys(use.keys);
+    setSaved(true);
+  }, [invoice, chainId, invoiceId]);
 
   const plan: PayPlan | undefined = useMemo(() => {
     if (!invoice || !codeHash || !keys || !isDeployed(c)) return undefined;
     return planInvoicePayment({ factory: c.factory, codeHash, book: c.book, invoice, keys });
   }, [invoice, codeHash, keys, c]);
 
+  // A quote you may already have paid: show it again rather than issue a new deposit address. Only ever for this code's own address.
+  useEffect(() => {
+    if (!plan || !keys || !saved || quote) return;
+    const q = keptCodes(chainId, invoiceId, browserStores()).find((k) => k.code === keys.code)?.quote as (Quote & { noirTx?: string }) | undefined;
+    if (!q || q.vault.toLowerCase() !== plan.vault.toLowerCase() || !(new Date(q.deadline).getTime() > Date.now() - 6 * 3600_000)) return;
+    setQuote(q);
+    if (q.noirTx) setNoirTx(q.noirTx);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per code, when its address is known
+  }, [plan, saved]);
+  useEffect(() => {
+    if (!quote || !plan || !keys || quote.vault.toLowerCase() !== plan.vault.toLowerCase()) return;
+    keepCode(chainId, invoiceId, browserStores(), keys.code, { quote: { ...quote, noirTx: noirTx || undefined } });
+  }, [quote, noirTx, plan, keys, chainId, invoiceId]);
+
   const noteOk = note ? invoice && memoHash(note) === invoice.memo : undefined;
   const now = Math.floor(Date.now() / 1000);
   const expired = invoice ? Number(invoice.expiry) <= now : false;
 
-  function confirmSaved() {
-    if (!keys) return;
+  /** From here on the payer is using this code. Kept for this tab even when not remembered, so a refresh can't create a second payment address. */
+  function keepAndUse(k: PayKeys, keep?: boolean) {
+    const stores = browserStores();
+    setTabCode(chainId, invoiceId, stores, keepCode(chainId, invoiceId, stores, k.code, { remember: keep }));
+    setCodes(keptCodes(chainId, invoiceId, stores));
+    setKeys(k);
     setSaved(true);
-    try {
-      // Kept for this tab even when not remembered, so a refresh can't create a second payment address.
-      sessionStorage.setItem(storeKey(chainId, invoiceId), keys.code);
-      if (remember) localStorage.setItem(storeKey(chainId, invoiceId), keys.code);
-    } catch {
-      /* ignore */
-    }
+  }
+
+  /** Another window may have made a code since this page opened. Making a second one means paying twice, so ask. */
+  const [askSecond, setAskSecond] = useState(false);
+  function makeCode() {
+    const kept = keptCodes(chainId, invoiceId, browserStores());
+    setCodes(kept);
+    if (kept.some((k) => !k.demo) && !askSecond) return setAskSecond(true);
+    setKeys(newPayKeys(newCodeRule));
+  }
+
+  function switchTo(id: string) {
+    setTabCode(chainId, invoiceId, browserStores(), id);
+    window.location.reload();
   }
 
   function restore() {
     try {
-      setKeys(payKeysFromCode(restoreInput));
-      setSaved(true);
+      keepAndUse(payKeysFromCode(restoreInput));
       setError("");
     } catch (e) {
       setError((e as Error).message);
@@ -271,9 +292,18 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
   const receiptOnChain = track.receipt ?? invoice?.receipt;
   const paidByMe = isPaid && Boolean(plan) && receiptOnChain?.toLowerCase() === plan!.action.ref.toLowerCase();
   const duplicate = isPaid && Boolean(plan) && !paidByMe;
+  // Stop polling once it's paid, after one last look: anything still there then is money the invoice didn't need.
+  const [settled, setSettled] = useState(false);
   useEffect(() => {
-    if (paidByMe) clearInterval(timer.current);
+    if (!paidByMe) return;
+    clearInterval(timer.current);
+    const t = setTimeout(() => void poll().then(() => setSettled(true)), 5000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when it turns paid
   }, [paidByMe]);
+  const held = track.vaultBalance ?? 0n;
+  const surplus = paidByMe && settled && held > RELAY_TIP ? held : 0n;
+  const tooLittle = Boolean(invoice) && !isPaid && !expired && held > 0n && held < invoice!.amount;
 
   if (error && !invoice) return <p className="notice danger">{error}</p>;
   if (!invoice) return <p className="muted">Reading the invoice from {c.label}…</p>;
@@ -329,7 +359,7 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
         </p>
       )}
 
-      {paidByOther && <p className="notice">This invoice is already paid. If you paid it, open your receipt with your pay code.</p>}
+      {paidByOther && <p className="notice">This invoice is already paid. If you paid it, <a href={`/receipt/${c.key}/${invoiceId}`}>open your receipt</a> with your pay code.</p>}
 
       {!invoice.paid && !expired && !keys && (
         <section className="card">
@@ -341,9 +371,19 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
             Jaunt makes a one-time code for this payment. It never leaves this browser. With it you can get the money back if the swap stalls, and prove later that you paid,
             without showing your wallet.
           </p>
-          <button className="btn primary" onClick={() => setKeys(newPayKeys(newCodeRule))}>
-            Make my pay code
+          <button className="btn primary" onClick={makeCode}>
+            {askSecond ? "Make a second code" : "Make my pay code"}
           </button>
+          {askSecond && payable[0] && (
+            <>
+              <p className="notice warn">
+                This browser already has a pay code for this invoice, made in another window. Use that one, or you could pay twice.
+              </p>
+              <button className="btn" onClick={() => switchTo(payable[0].id)}>
+                Use the code I have
+              </button>
+            </>
+          )}
           <details>
             <summary>I already have a pay code for this invoice</summary>
             <div className="inline">
@@ -377,7 +417,7 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
           <label className="check">
             <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Also keep it in this browser
           </label>
-          <button className="btn primary" onClick={confirmSaved}>
+          <button className="btn primary" onClick={() => keepAndUse(keys, remember)}>
             I saved it. Continue
           </button>
         </section>
@@ -483,7 +523,7 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
 
       {keys && saved && plan && (
         <section className="card">
-          <h2>{paidByMe ? "Paid" : duplicate ? "Already paid by someone else" : "3. Tracking"}</h2>
+          <h2>{paidByMe ? "Paid" : duplicate ? (paidWith ? "Already paid with your other code" : "Already paid by someone else") : "3. Tracking"}</h2>
           <ol className="track">
             {c.live && (
               <Step
@@ -513,7 +553,7 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
                     : "Checking…"
               }
             />
-            <Step done={isPaid} active={Boolean(track.closed)} label="Invoice paid on chain" detail={paidByMe ? "The merchant has been paid." : duplicate ? "Another payment settled this invoice first" : expired ? "The due date passed first" : registered === "yes" ? "An executor is watching this address" : "Anyone can execute once funded"} />
+            <Step done={isPaid} active={Boolean(track.closed)} label="Invoice paid on chain" detail={paidByMe ? "The merchant has been paid." : duplicate ? (paidWith ? "Your other pay code already paid it" : "Another payment settled this invoice first") : expired ? "The due date passed first" : registered === "yes" ? "An executor is watching this address" : "Anyone can execute once funded"} />
           </ol>
           {paidByMe && (
             <a className="btn primary" href={`/receipt/${c.key}/${invoiceId}`}>
@@ -531,7 +571,27 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
               <a href={`/reclaim/${c.key}/${invoiceId}`}>Take it back</a>.
             </p>
           )}
-          {!isPaid && !expired && (
+          {tooLittle && (
+            <div className="stack">
+              <p className="notice">
+                Only {fmtAmount(held, c.tokenDecimals)} {c.tokenSymbol} arrived, less than the invoice. It can't pay it, and only your pay code can move it. Take it back before {fmtDate(plan.action.expiry)}. After that, it can go to the merchant.
+              </p>
+              <a className="btn primary" href={`/reclaim/${c.key}/${invoiceId}`}>
+                Take it back
+              </a>
+            </div>
+          )}
+          {surplus > 0n && (
+            <div className="stack">
+              <p className="notice">
+                The invoice is paid, and {fmtAmount(surplus, c.tokenDecimals)} {c.tokenSymbol} more than it needed is still at your Jaunt address. Take it back before {fmtDate(plan.action.expiry)}. After that, it can go to the merchant.
+              </p>
+              <a className="btn" href={`/reclaim/${c.key}/${invoiceId}`}>
+                Take back the rest
+              </a>
+            </div>
+          )}
+          {!isPaid && !expired && !tooLittle && (
             <p className="muted small">
               Need the money back before it executes? <a href={`/reclaim/${c.key}/${invoiceId}`}>Reclaim with your pay code</a>.
             </p>
@@ -546,13 +606,26 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
               </a>
             </div>
           )}
-          {duplicate && track.vaultBalance === 0n && !track.closed && (
+          {duplicate && !c.live && track.vaultBalance === 0n && !track.closed && (
+            <div className="stack">
+              <p className="notice">On testnet you can pay it a second time anyway, to see how the money comes back.</p>
+              <button className="btn primary" disabled={busy === "sim" || Boolean(sim)} onClick={simulate}>
+                {busy === "sim" || sim ? "Sending the second payment…" : "Pay it again with test money"}
+              </button>
+            </div>
+          )}
+          {duplicate && c.live && track.vaultBalance === 0n && !track.closed && (
             <p className="notice">
               If you haven't sent your ZEC, don't send it. If you have, the money lands at your Jaunt address and you can take it back here.
             </p>
           )}
         </section>
       )}
+
+      {/* Testnet only: the rescue, in one window, whenever the visitor gets here. */}
+      {!c.live && isPaid && !duplicate && codeHash && <RescueDemo invoice={invoice} codeHash={codeHash} rule={newCodeRule} />}
+
+      {payable.length > 1 && keys && saved && <CodePicker codes={payable} value={keys.reclaimKey.toLowerCase()} onPick={switchTo} about={(k) => (k.id === paidWith?.id ? "paid this invoice" : undefined)} />}
 
       {error && <p className="notice danger">{error}</p>}
     </div>
