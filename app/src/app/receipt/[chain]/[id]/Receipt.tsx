@@ -7,12 +7,14 @@ import { receiptFor, receiptProofInnerHash } from "@jaunt/sdk";
 import { CHAINS, isDeployed } from "@/lib/chains";
 import { readInvoice, type Invoice } from "@/lib/invoice";
 import { fmtAmount, fmtDate, short } from "@/lib/format";
-import { usePayCode } from "@/components/usePayCode";
+import { codeThatPaid } from "@/lib/codestore";
+import { usePayCodes } from "@/components/usePayCodes";
+import { CodePicker, OtherCode } from "@/components/CodePicker";
 import { PayCodeInput } from "@/components/PayCodeInput";
 
 export function Receipt({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: string }) {
   const c = CHAINS[chainId];
-  const { keys, error, enterCode, forget } = usePayCode(chainId, invoiceId);
+  const { codes, tab, ready, current, enterCode, pick, forget, error } = usePayCodes(chainId, invoiceId);
   const [invoice, setInvoice] = useState<Invoice>();
   const [challenge, setChallenge] = useState("");
   const [proof, setProof] = useState("");
@@ -22,7 +24,12 @@ export function Receipt({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
   }, [c, invoiceId]);
 
   if (!isDeployed(c)) return <p className="notice danger">Jaunt isn't deployed on {c.label} yet.</p>;
-  if (!invoice) return <p className="muted">Reading the invoice…</p>;
+  if (!invoice || !ready) return <p className="muted">Reading the invoice…</p>;
+
+  // The chain says which code paid. Without a match, fall back to the one this tab was using.
+  const paidWith = invoice.paid ? codeThatPaid(codes, invoice.receipt, (k) => receiptFor(invoice.id, k.receiptKey)) : undefined;
+  const code = current ?? paidWith ?? codes.find((k) => k.id === tab) ?? codes.find((k) => !k.demo) ?? codes[0];
+  const keys = code?.keys;
   if (!keys) return <PayCodeInput onCode={enterCode} error={error} />;
 
   const mine = invoice.paid && invoice.receipt === receiptFor(invoice.id, keys.receiptKey);
@@ -61,7 +68,7 @@ export function Receipt({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
             </dl>
           </>
         ) : invoice.paid ? (
-          <p className="notice danger">This invoice was paid, but not with this pay code.</p>
+          <p className="notice danger">This invoice was paid, but not with this pay code. If you sent money with it, <a href={`/reclaim/${c.key}/${invoiceId}`}>take it back</a>.</p>
         ) : (
           <p className="notice">This invoice isn't paid yet.</p>
         )}
@@ -94,8 +101,10 @@ export function Receipt({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
           )}
         </section>
       )}
-      <button className="btn ghost" onClick={forget}>
-        Forget the pay code on this device
+      <CodePicker codes={codes} value={code.id} onPick={(id) => (setProof(""), pick(id))} about={(k) => (k.id === paidWith?.id ? "paid this invoice" : undefined)} />
+      <OtherCode onCode={enterCode} error={error} />
+      <button className="btn ghost" onClick={() => forget(code.id)}>
+        Forget {codes.length > 1 ? "this" : "the"} pay code on this device
       </button>
     </div>
   );

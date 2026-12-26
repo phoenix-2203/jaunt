@@ -3,28 +3,29 @@
 import { useEffect, useMemo, useState } from "react";
 import { assertQuote, hashAction, jauntFactoryViewAbi, ONE_CLICK_ASSETS, reclaimInnerHash, refundWalletFromCode, transferAction, type OneClickQuoteResponse } from "@jaunt/sdk";
 import { isAddress, keccak256, stringToHex, type Address, type Hex } from "viem";
-import { privateKeyToAccount } from "viem/accounts";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { CHAINS, isDeployed } from "@/lib/chains";
 import { erc20Abi, planHold, planInvoicePayment, publicClient, readInvoice, RELAY_TIP, vaultCodeHash, type Invoice } from "@/lib/invoice";
 import { fmtAmount, fmtDate, short } from "@/lib/format";
-import { usePayCode } from "@/components/usePayCode";
+import { browserStores, codeWithMoney, keepRescue, rescueOf } from "@/lib/codestore";
+import { usePayCodes } from "@/components/usePayCodes";
+import { CodePicker, OtherCode } from "@/components/CodePicker";
 import { PayCodeInput } from "@/components/PayCodeInput";
 import { RefundWallet } from "./RefundWallet";
 
 type ZecQuote = { signed: OneClickQuoteResponse; vault: Address; amountIn: bigint };
 type Swap = { deposit: string; status?: string; zcashTx?: string };
-const swapKey = (chainId: number, id: string) => `jaunt:rescue:${chainId}:${id}`;
 
 export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: string }) {
   const c = CHAINS[chainId];
-  const { keys, error, enterCode } = usePayCode(chainId, invoiceId);
+  const { codes, tab, ready, current, enterCode, pick, error } = usePayCodes(chainId, invoiceId);
   const [invoice, setInvoice] = useState<Invoice>();
   const [codeHash, setCodeHash] = useState<Hex>();
   const [balance, setBalance] = useState<bigint>();
   const [nonce, setNonce] = useState<bigint>();
   const [to, setTo] = useState("");
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ hash?: string; error?: string }>();
+  const [result, setResult] = useState<{ hash?: string; error?: string; sent?: { to: string; amount: bigint } }>();
 
   useEffect(() => {
     if (!isDeployed(c)) return;
@@ -32,6 +33,38 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
       .then(([i, h]) => (setInvoice(i), setCodeHash(h)))
       .catch(() => undefined);
   }, [c, invoiceId]);
+
+  // Several codes can be kept for one invoice. Look at every address they own, once, and start with the code that holds money.
+  const [held, setHeld] = useState<Record<string, bigint>>();
+  useEffect(() => {
+    if (!ready || !invoice || !codeHash || !isDeployed(c)) return;
+    if (codes.length < 2) return setHeld({});
+    let live = true;
+    const pc = publicClient(c);
+    const bal = (a: Address) => pc.readContract({ address: invoice.token, abi: erc20Abi, functionName: "balanceOf", args: [a] });
+    Promise.all(
+      codes.map(async (k) => {
+        const [p, h] = await Promise.all([
+          bal(planInvoicePayment({ factory: c.factory, codeHash, book: c.book, invoice, keys: k.keys }).vault),
+          bal(planHold({ factory: c.factory, codeHash, token: invoice.token, reclaimKey: k.keys.reclaimKey }).vault),
+        ]);
+        return [k.id, p + h] as const;
+      }),
+    )
+      .then((all) => live && setHeld(Object.fromEntries(all)))
+      .catch(() => live && setHeld((h) => h ?? {}));
+    return () => {
+      live = false;
+    };
+  }, [ready, codes, invoice, codeHash, c, result]);
+  // Chosen once: after the money has moved, the page must keep showing what happened to it.
+  const [first, setFirst] = useState<string>();
+  useEffect(() => {
+    if (!held || first || !codes.length) return;
+    setFirst(codeWithMoney(codes.map((k) => ({ id: k.id, amount: held[k.id] ?? 0n })), tab) ?? codes.find((k) => k.id === tab)?.id ?? codes[0].id);
+  }, [held, first, codes, tab]);
+  const code = current ?? codes.find((k) => k.id === first);
+  const keys = code?.keys;
 
   // Money can sit in two places: the payment's address, or the hold address a failed swap back to ZEC returns to.
   const places = useMemo(() => {
@@ -67,13 +100,10 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
   const [zec, setZec] = useState<ZecQuote>();
   const [swap, setSwap] = useState<Swap>();
   useEffect(() => {
-    try {
-      const kept = localStorage.getItem(swapKey(chainId, invoiceId));
-      if (kept) setSwap({ deposit: kept });
-    } catch {
-      /* storage blocked */
-    }
-  }, [chainId, invoiceId]);
+    if (!code) return;
+    const kept = rescueOf(chainId, invoiceId, browserStores(), code.id);
+    setSwap(kept ? { deposit: kept } : undefined);
+  }, [chainId, invoiceId, code?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- only when the code changes
   const swapDone = swap?.status === "SUCCESS" || swap?.status === "REFUNDED";
   useEffect(() => {
     if (!swap?.deposit || swapDone) return;
@@ -92,8 +122,8 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
   }, [swap?.deposit, swapDone]);
 
   if (!isDeployed(c)) return <p className="notice danger">Jaunt isn't deployed on {c.label} yet.</p>;
-  if (!keys) return <PayCodeInput onCode={enterCode} error={error} />;
-  if (!invoice || !plan || balance === undefined || nonce === undefined) return <p className="muted">Reading your Jaunt address…</p>;
+  if (ready && !codes.length) return <PayCodeInput onCode={enterCode} error={error} />;
+  if (!keys || !code || !invoice || !plan || balance === undefined || nonce === undefined) return <p className="muted">Reading your Jaunt address…</p>;
 
   const canRelay = Boolean(c.executorUrl) && balance > RELAY_TIP;
 
@@ -157,8 +187,9 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
   const reclaim = () =>
     run(async () => {
       if (!isAddress(to)) throw new Error("Enter a BNB Chain address you control.");
-      const hash = await send(to as Address, balance! - RELAY_TIP, `jaunt reclaim ${plan!.vault} ${nonce}`, Math.floor(Date.now() / 1000) + 3600);
-      setResult({ hash });
+      const amount = balance! - RELAY_TIP;
+      const hash = await send(to as Address, amount, `jaunt reclaim ${plan!.vault} ${nonce}`, Math.floor(Date.now() / 1000) + 3600);
+      setResult({ hash, sent: { to, amount } });
     });
 
   const quoteZec = () =>
@@ -198,11 +229,7 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
       if (deadline - now < 15 * 60) throw new Error("This rate is about to run out. Get a new one.");
       const deposit = zec.signed.quote.depositAddress;
       const hash = await send(deposit as Address, zec.amountIn, `jaunt rescue ${plan!.vault} ${nonce}`, Math.min(deadline - 10 * 60, now + 1800));
-      try {
-        localStorage.setItem(swapKey(chainId, invoiceId), deposit);
-      } catch {
-        /* the page still tracks it until it's closed */
-      }
+      keepRescue(chainId, invoiceId, browserStores(), code!.id, deposit);
       setZec(undefined);
       setSwap({ deposit });
       setResult({ hash });
@@ -233,7 +260,7 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
 
       {result?.hash !== undefined && (
         <p className="notice">
-          {swap && c.live ? "Sent to NEAR Intents to become ZEC." : "Sent back."}{" "}
+          {result.sent ? `Sent back. ${fmtAmount(result.sent.amount, c.tokenDecimals)} ${c.tokenSymbol} went to ${short(result.sent.to)}.` : swap && c.live ? "Sent to NEAR Intents to become ZEC." : "Sent back."}{" "}
           {result.hash && <a href={`${c.explorer}/tx/${result.hash}`} target="_blank" rel="noreferrer" className="mono">{short(result.hash, 10)}</a>}
         </p>
       )}
@@ -279,6 +306,14 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
                   You'll receive {fmtAmount(balance > RELAY_TIP ? balance - RELAY_TIP : 0n, c.tokenDecimals)} {c.tokenSymbol}. This address becomes publicly linked to the payment, so use a fresh one.
                 </small>
               </label>
+              {/* Test money only: this key is thrown away, so on mainnet it would lose the money. */}
+              {!c.live && !to && (
+                <div>
+                  <button className="btn" type="button" onClick={() => setTo(privateKeyToAccount(generatePrivateKey()).address)}>
+                    Use a throwaway address
+                  </button>
+                </div>
+              )}
               <button className="btn primary" disabled={busy || !canRelay} onClick={reclaim}>
                 {busy ? "Signing and relaying…" : "Reclaim"}
               </button>
@@ -323,7 +358,14 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
           {result?.error && <p className="notice danger">{result.error}</p>}
         </section>
       )}
-      {c.live && <RefundWallet code={keys.code} />}
+      <CodePicker
+        codes={codes}
+        value={code.id}
+        onPick={(id) => (setResult(undefined), setZec(undefined), setBalance(undefined), setTick((t) => t + 1), pick(id))}
+        about={(k) => (held?.[k.id] !== undefined ? `holds ${fmtAmount(held[k.id], c.tokenDecimals)} ${c.tokenSymbol}` : undefined)}
+      />
+      <OtherCode onCode={(v) => (setResult(undefined), setZec(undefined), setBalance(undefined), setTick((t) => t + 1), enterCode(v))} error={error} />
+      {c.live && <RefundWallet key={code.id} code={keys.code} />}
     </div>
   );
 }
