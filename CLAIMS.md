@@ -34,10 +34,11 @@ The script runs the tests named below (listed in `scripts/claims.json`) and fail
 |---|---|---|
 | F1 | The whole flow works in a browser: create an invoice (demo or wallet), make a pay code, fund, execute, prove a receipt, reject a forged proof, reclaim with no BNB. | `./scripts/e2e-local.sh` (also in CI) |
 | F2 | The pay page asks NEAR Intents 1Click for a live quote that delivers exactly the invoice plus the tip to the payer's own Jaunt address, and the browser refuses a quote for any other address or amount. | `./scripts/e2e-rehearsal.sh` (live 1Click, no money moves); check in `PayFlow.tsx` `fetchQuote` |
-| F3 | With Noir Wallet installed, one click sends exactly the quoted ZEC from shielded funds. | `./scripts/e2e-rehearsal.sh` with a stand-in Noir that records the request. The real extension is still to be tested with a small mainnet payment. |
+| F3 | With Noir Wallet installed, one click sends exactly the quoted ZEC from shielded funds. | `./scripts/e2e-rehearsal.sh` with a stand-in Noir that records the request. With the real extension: `npm run verify:mainnet` (invoice #0, Dec 26, 2026). |
 | F6 | Two people can pay the same invoice: one payment settles it, and the other payer takes theirs back as ZEC with no BNB. If that swap fails, the money returns to an address only their pay code can move. | `./scripts/e2e-rehearsal.sh` (real, signed 1Click quotes on a local chain; no money moves); parity test "a hold vault obeys only the payer's reclaim" |
 | F7 | The refund address given to NEAR Intents is a new shielded address for each payment, owned by the wallet its 24 words restore. | `sdk/test/refund.test.ts`; `sdk/zcash-address/tests` checks it against `zcash_keys`, the library Zcash wallets are built on |
 | F8 | The browser only uses a deposit address that 1Click signed for this exact swap. | `sdk/test/quote-signature.test.ts` (a real quote, then altered ones); the rehearsal swaps in another address and checks Noir is never asked |
+| F9 | Real shielded ZEC has paid a real BNB Smart Chain invoice in USDT, and every leg can be checked. | `npm run verify:mainnet`: Zcash transaction with no transparent inputs, NEAR Intents status, delivery of the full 2.02 USDT to the one-time address, and the invoice paid from it (invoice #0, Dec 26, 2026) |
 | F4 | Every page meets WCAG 2.1 AA checks in light and dark mode, and fits a 375 px phone. | axe-core step in `scripts/e2e_walk.py` |
 | F5 | Malformed input to any API route or executor endpoint gets a clean error, never a crash. | `scripts/api_fuzz.py` |
 
@@ -61,5 +62,4 @@ The script runs the tests named below (listed in `scripts/claims.json`) and fail
 ## Not yet proven (needs mainnet)
 
 - A real rescue back to ZEC, and a real refund restored from the 24 words in a Zcash wallet.
-- A real payment from shielded ZEC through 1Click to a mainnet Jaunt address. Once it happens, its transaction hashes go in `app/src/data/proof.ts` and on the proof page.
-- Whether 1Click's `withdrawFee` comes out of the delivered amount. Quotes where it exceeds the 0.02 tip margin are refused, so either answer is safe.
+- A payment by someone other than the builder.

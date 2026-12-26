@@ -15,6 +15,16 @@ export type ProofRun = {
 
 export const RUNS: ProofRun[] = [
   {
+    label: "First real payment: 0.00257505 shielded ZEC from Noir Wallet paid a 2 USDT invoice",
+    date: "2026-12-26",
+    chainId: 56,
+    zecTx: "d81ed3336c4128c852092f1f28c880a455ffce492e18034faa5a339b9d63a2b6",
+    depositTx: "0xf4b9e9721f4131832ca8212e47e9fc7c07e81c9b1442ecf7d0af702c87f77d74",
+    executeTx: "0x375601ad70d5feaaa97a373f41c3a9d65712b9406f19efba4e206b1d83b12aa3",
+    invoiceId: "0",
+    note: "Paid by the builder, to the builder's own merchant address. The Zcash transaction has no transparent inputs, so the ZEC came from the shielded pool. The invoice was settled about two and a half minutes after it.",
+  },
+  {
     label: "Testnet run: 25 tUSDT invoice paid by the executor, then a second payer reclaimed 6.98 tUSDT through the relay",
     date: "2026-12-20",
     chainId: 97,

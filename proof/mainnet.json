@@ -3,5 +3,14 @@
   "factory": "0x8914a780af469CbA642584FA70641474C4e24526",
   "book": "0xd5b568f29b84069B6A7AAEAD12b95db4D2340A65",
   "token": "0x55d398326f99059fF775485246999027B3197955",
-  "payments": []
+  "payments": [
+    {
+      "label": "First real payment: shielded ZEC from Noir pays a 2 USDT invoice (Dec 26, 2026)",
+      "invoiceId": 0,
+      "depositAddress": "t1SaVu2sYihAHivJS7wDpvJU1ovCTp6MFah",
+      "zcashTx": "d81ed3336c4128c852092f1f28c880a455ffce492e18034faa5a339b9d63a2b6",
+      "deliveryTx": "0xf4b9e9721f4131832ca8212e47e9fc7c07e81c9b1442ecf7d0af702c87f77d74",
+      "payTx": "0x375601ad70d5feaaa97a373f41c3a9d65712b9406f19efba4e206b1d83b12aa3"
+    }
+  ]
 }
