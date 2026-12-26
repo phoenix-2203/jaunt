@@ -82,15 +82,16 @@ Only after step 4 passes and a testnet payment has gone through end to end. Rehe
 
 | Wallet | Address | Send | Why |
 |---|---|---|---|
-| Mainnet deployer | `0x01401DfBBe183d2006DCb8808242CF80b49a0855` | 0.001 BNB | deploys two contracts (2.1M gas, about 0.0001 BNB at 0.05 gwei) |
-| Mainnet executor | `0xb77E6195F7B300E2983E85C741e08C421b07A14C` | 0.001 BNB | preflight asks for at least 0.001; about 60 payments at 0.05 gwei (336k gas each) |
+| Mainnet executor, which also deploys | `0xb77E6195F7B300E2983E85C741e08C421b07A14C` | 0.002 BNB | deploys two contracts (2.1M gas, about 0.0001 BNB at 0.05 gwei), then pays gas for payments (336k gas each). The contracts have no owner, so the deployer has no special powers |
 | A new Noir wallet, used only for these tests | its shielded address | about 0.012 ZEC (~$10 at Dec 26 quotes) | a 1 USDT test (0.0013), one 2 USDT invoice paid twice (2 × 0.0026), an underpaid swap that refunds (0.001), Zcash fees and a margin. Expect to lose $1 to $1.50 in fees and spread; the rest comes back as USDT and ZEC |
 
-Both keys are fresh and only for mainnet; they live in the gitignored `.secrets/mainnet-keys.json` and never go in the repo or in chat. The testnet keys are never used on mainnet.
+The executor's key is fresh and only for mainnet; it lives in the gitignored `.secrets/mainnet-keys.json` and never goes in the repo or in chat. The testnet keys are never used on mainnet.
+
+**Funding from one address:** the owner runs `npm run fund new` on their own computer, sends about 11 USDT and 0.003 BNB (BEP-20) to the address it prints, then runs `npm run fund go <u1 address>`. After a yes for each step, it sends the executor its BNB and swaps the USDT to shielded ZEC through 1Click. `npm run fund back <0x address>` returns what's left.
 
 **Steps:**
 
-1. Deploy: in `contracts/`, `BSC_RPC_URL=https://bsc-rpc.publicnode.com DEPLOYER_PRIVATE_KEY=… npm run deploy:bsc`, then `npx hardhat ignition verify bsc-mainnet --network bsc` (Sourcify).
+1. Deploy: in `contracts/`, `BSC_RPC_URL=https://bsc-rpc.publicnode.com DEPLOYER_PRIVATE_KEY=<the executor's key> npm run deploy:bsc`, then `npx hardhat ignition verify bsc-mainnet --network bsc` (Sourcify).
 2. Executor on the VPS: put the mainnet env file (`CHAIN_ID=56`, the mainnet `FACTORY_ADDRESS` and `INVOICE_BOOK`, the mainnet executor key) at `/root/jaunt-executor-bsc.env` with mode 600, then run `sudo ./scripts/vps-executor-bsc.sh /root/jaunt-executor-bsc.env` from the repo. It starts a second container next to the testnet one (`127.0.0.1:18789`, volume `jaunt-data-bsc`), adds the Caddy site `jaunt-exec-bsc.104-251-218-80.sslip.io`, and refuses to start while the addresses are still zero.
 3. Vercel: set `NEXT_PUBLIC_BSC_FACTORY`, `NEXT_PUBLIC_BSC_BOOK` and `NEXT_PUBLIC_BSC_EXECUTOR_URL`, then redeploy.
 4. Preflight with `CHAIN_ID=56`, `TOKEN=0x55d398326f99059fF775485246999027B3197955` and the executor URL. Every line must say ok.

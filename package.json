@@ -10,6 +10,7 @@
   ],
   "scripts": {
     "test": "npm run test --workspaces --if-present",
-    "verify:mainnet": "node --experimental-strip-types scripts/verify-mainnet.mts"
+    "verify:mainnet": "node --experimental-strip-types scripts/verify-mainnet.mts",
+    "fund": "node --experimental-strip-types --no-warnings scripts/fund.mts"
   }
 }
