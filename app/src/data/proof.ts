@@ -35,4 +35,5 @@ export const TESTS = {
   command: "npm test --workspace contracts && npm test --workspace sdk",
   e2e: "./scripts/e2e-local.sh",
   rehearsal: "./scripts/e2e-rehearsal.sh",
+  verifyMainnet: "npm run verify:mainnet",
 };

@@ -6,6 +6,7 @@ import { short } from "@/lib/format";
 export const metadata: Metadata = { title: "Proof" };
 
 const REPO = "https://github.com/phoenix-2203/JAUNT";
+const ZCASH_TX = "https://mainnet.zcashexplorer.app/transactions/";
 
 export default function ProofPage() {
   const chains = [CHAINS[56], CHAINS[97]];
@@ -39,9 +40,10 @@ export default function ProofPage() {
 
         <section className="card">
           <h2>Real payments</h2>
-          {RUNS.length === 0 ? (
-            <p className="muted">The first mainnet payment from shielded ZEC will be listed here with every transaction hash.</p>
-          ) : (
+          {!RUNS.some((r) => r.chainId === 56) && (
+            <p className="muted">No mainnet payment yet. The first real payment from shielded ZEC will be listed here with every transaction hash.</p>
+          )}
+          {RUNS.length > 0 && (
             <dl className="rows">
               {RUNS.map((r) => {
                 const c = CHAINS[r.chainId];
@@ -56,7 +58,11 @@ export default function ProofPage() {
                       {r.label} · invoice #{r.invoiceId}
                       <br />
                       <span className="mono small">
-                        {r.zecTx && <>ZEC {short(r.zecTx, 8)} · </>}
+                        {r.zecTx && (
+                          <>
+                            Zcash <a href={`${ZCASH_TX}${r.zecTx}`}>{short(r.zecTx, 8)}</a> ·{" "}
+                          </>
+                        )}
                         {r.depositTx && (
                           <>
                             delivery <a href={`${c.explorer}/tx/${r.depositTx}`}>{short(r.depositTx, 8)}</a> ·{" "}
@@ -70,6 +76,12 @@ export default function ProofPage() {
                 );
               })}
             </dl>
+          )}
+          {RUNS.some((r) => r.chainId === 56) && (
+            <>
+              <p className="small">Check every leg of each mainnet payment yourself, with no keys: the Zcash deposit, the NEAR Intents swap, the delivery into the one-time address, and the invoice paid from it.</p>
+              <p className="code mono">{TESTS.verifyMainnet}</p>
+            </>
           )}
         </section>
 
