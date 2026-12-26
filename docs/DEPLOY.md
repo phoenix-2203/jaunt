@@ -82,9 +82,9 @@ Only after step 4 passes and a testnet payment has gone through end to end. Rehe
 
 | Wallet | Address | Send | Why |
 |---|---|---|---|
-| Mainnet deployer | `0x01401DfBBe183d2006DCb8808242CF80b49a0855` | 0.002 BNB | deploys two contracts, with a wide margin |
-| Mainnet executor | `0xb77E6195F7B300E2983E85C741e08C421b07A14C` | 0.005 BNB | preflight asks for at least 0.005; covers hundreds of payments |
-| Your Noir wallet | your shielded address | about $6 of ZEC | a 5 USDT invoice plus tip and swap fee |
+| Mainnet deployer | `0x01401DfBBe183d2006DCb8808242CF80b49a0855` | 0.001 BNB | deploys two contracts (2.1M gas, about 0.0001 BNB at 0.05 gwei) |
+| Mainnet executor | `0xb77E6195F7B300E2983E85C741e08C421b07A14C` | 0.001 BNB | preflight asks for at least 0.001; about 60 payments at 0.05 gwei (336k gas each) |
+| Your Noir wallet | your shielded address | about 0.01 ZEC (~$6) | a 1 USDT test, a 2 USDT payment, a refund test and a reclaim test; nearly all comes back as USDT to your merchant address |
 
 Both keys are fresh and only for mainnet; they live in the gitignored `.secrets/mainnet-keys.json` and never go in the repo or in chat. The testnet keys are never used on mainnet.
 

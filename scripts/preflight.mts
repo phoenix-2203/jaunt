@@ -56,7 +56,7 @@ if (process.env.EXECUTOR_URL) {
     ok(String(h.factory).toLowerCase() === factory.toLowerCase(), "executor uses this factory", String(h.factory));
     ok(String(h.invoiceBook).toLowerCase() === book.toLowerCase(), "executor only runs this invoice book", String(h.invoiceBook));
     const bal = await pc.getBalance({ address: h.executor! });
-    ok(bal >= 5_000_000_000_000_000n, "executor has gas (at least 0.005 BNB)", `${formatEther(bal)} at ${h.executor}`);
+    ok(bal >= 1_000_000_000_000_000n, "executor has gas (at least 0.001 BNB)", `${formatEther(bal)} at ${h.executor}`);
   }
 }
 if (process.env.SIMULATOR) {
