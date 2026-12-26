@@ -91,7 +91,7 @@ Both keys are fresh and only for mainnet; they live in the gitignored `.secrets/
 **Steps:**
 
 1. Deploy: in `contracts/`, `BSC_RPC_URL=https://bsc-rpc.publicnode.com DEPLOYER_PRIVATE_KEY=… npm run deploy:bsc`, then `npx hardhat ignition verify bsc-mainnet --network bsc` (Sourcify).
-2. Executor on the VPS: a second container next to the testnet one, `CHAIN_ID=56`, `RPC_URL=https://bsc-rpc.publicnode.com`, the mainnet `FACTORY_ADDRESS` and `INVOICE_BOOK`, the mainnet executor key, its own volume and port (`-p 18789:8787 -v jaunt-data-bsc:/data`). Caddy gets a second site, `jaunt-exec-bsc.104-251-218-80.sslip.io`, proxying to port 18789.
+2. Executor on the VPS: put the mainnet env file (`CHAIN_ID=56`, the mainnet `FACTORY_ADDRESS` and `INVOICE_BOOK`, the mainnet executor key) at `/root/jaunt-executor-bsc.env` with mode 600, then run `sudo ./scripts/vps-executor-bsc.sh /root/jaunt-executor-bsc.env` from the repo. It starts a second container next to the testnet one (`127.0.0.1:18789`, volume `jaunt-data-bsc`), adds the Caddy site `jaunt-exec-bsc.104-251-218-80.sslip.io`, and refuses to start while the addresses are still zero.
 3. Vercel: set `NEXT_PUBLIC_BSC_FACTORY`, `NEXT_PUBLIC_BSC_BOOK` and `NEXT_PUBLIC_BSC_EXECUTOR_URL`, then redeploy.
 4. Preflight with `CHAIN_ID=56`, `TOKEN=0x55d398326f99059fF775485246999027B3197955` and the executor URL. Every line must say ok.
 5. First real payment: create a 5 USDT invoice on the live site with your BNB Chain wallet, open its pay link, make and save the pay code, Pay with Noir. Watch the tracker until it says paid, then make a proof link.
