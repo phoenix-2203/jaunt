@@ -43,7 +43,7 @@ docker run -d -p 8787:8787 -v jaunt-data:/data \
   -e FACTORY_ADDRESS=0x… -e INVOICE_BOOK=0x… -e EXECUTOR_PRIVATE_KEY=0x… jaunt-executor
 ```
 
-Check it: `curl https://<executor>/health` returns its chain, factory, invoice book, address and `fallbackDelaySeconds` (7776000). On testnet the app makes new-style pay codes only once the executor reports that value, so update the executor whenever you like: nothing breaks in between.
+Check it: `curl https://<executor>/health` returns its chain, factory, invoice book, address and `fallbackDelaySeconds` (7776000). On testnet the app makes new-style pay codes only once the executor reports that value, so update the executor whenever you like: nothing breaks in between. To update a running container, run `sudo ./scripts/vps-update-executor.sh` from the repo on that host; it keeps the settings and data, and rolls back if the new one is not healthy.
 
 ## 3. App (Vercel)
 
