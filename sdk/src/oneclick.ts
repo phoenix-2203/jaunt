@@ -85,6 +85,34 @@ export function zecToBscQuoteBody(p: ZecToBscQuoteParams): Record<string, unknow
   };
 }
 
+/** Builds the 1Click quote body that turns reclaimed BSC-USD back into ZEC. */
+export function bscToZecQuoteBody(p: {
+  /** BSC-USD the reclaim will send, in its smallest unit. */
+  amountIn: bigint;
+  /** Zcash address that receives the ZEC. */
+  zcashAddress: string;
+  /** BNB Chain address that gets the BSC-USD back if the swap fails: the payer's hold vault. */
+  refundTo: Address;
+  deadline: Date;
+  slippageBps?: number;
+  dry?: boolean;
+}): Record<string, unknown> {
+  return {
+    dry: p.dry ?? false,
+    swapType: "EXACT_INPUT",
+    slippageTolerance: p.slippageBps ?? 100,
+    originAsset: ONE_CLICK_ASSETS.BSC_USDT,
+    depositType: "ORIGIN_CHAIN",
+    destinationAsset: ONE_CLICK_ASSETS.ZEC,
+    amount: p.amountIn.toString(),
+    refundTo: p.refundTo,
+    refundType: "ORIGIN_CHAIN",
+    recipient: p.zcashAddress,
+    recipientType: "DESTINATION_CHAIN",
+    deadline: p.deadline.toISOString(),
+  };
+}
+
 export class OneClickClient {
   readonly baseUrl: string;
   readonly apiKey?: string;

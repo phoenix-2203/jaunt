@@ -12,6 +12,7 @@ import {
   receiptProofInnerHash,
   invoiceAction,
   transferAction,
+  holdAction,
   newPayKeys,
   payKeysFromCode,
   invoiceBookAbi,
@@ -93,6 +94,25 @@ describe("SDK parity with the deployed contracts", async () => {
     const sig = await key.signMessage({ message: { raw: reclaimInnerHash(chainId, factory.address, vault, 0n, hashAction(next)) } });
     await factory.write.reclaim([a, key.address, next, sig], { account: deployer.account });
     assert.equal(await usd.read.balanceOf([refund]), parseUnits("5", 18));
+  });
+
+  it("a hold vault obeys only the payer's reclaim: nobody can execute or sweep it", async () => {
+    const hold = holdAction(usd.address);
+    const vault = predictVault(factory.address, codeHash, hold, key.address) as Address;
+    assert.equal((await factory.read.predict([hold, key.address])).toLowerCase(), vault.toLowerCase());
+    await usd.write.mint([vault, parseUnits("5", 18)]);
+    await assert.rejects(factory.write.execute([hold, key.address], { account: executor.account }), /Expired/);
+    await assert.rejects(factory.write.fallbackToPayee([hold, key.address], { account: executor.account }), /NoFallbackAddress/);
+
+    const refund = privateKeyToAccount(generatePrivateKey()).address;
+    // Twice, because a second swap back to ZEC can fail too.
+    for (const nonce of [0n, 1n]) {
+      const next = transferAction({ token: usd.address, to: refund, amount: parseUnits("2", 18), maxTip: 0n, ref: keccak256(toHex("h")), expiry: now + 86_400n });
+      const sign = (k: typeof key) => k.signMessage({ message: { raw: reclaimInnerHash(chainId, factory.address, vault, nonce, hashAction(next)) } });
+      await assert.rejects(factory.write.reclaim([hold, key.address, next, await sign(privateKeyToAccount(generatePrivateKey()))], { account: executor.account }), /BadReclaimSig/);
+      await factory.write.reclaim([hold, key.address, next, await sign(key)], { account: executor.account });
+    }
+    assert.equal(await usd.read.balanceOf([refund]), parseUnits("4", 18));
   });
 
   it("a pay code's two derived keys pay, prove and decode end to end", async () => {

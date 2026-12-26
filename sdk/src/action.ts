@@ -4,6 +4,8 @@ import {
   getContractAddress,
   hashMessage,
   keccak256,
+  stringToHex,
+  zeroAddress,
   type Address,
   type Hex,
 } from "viem";
@@ -174,5 +176,23 @@ export function transferAction(p: {
     ref: p.ref,
     fallbackTo: p.to,
     expiry: p.expiry,
+  };
+}
+
+/**
+ * An action that can never run. Its vault only ever moves on the payer's signed reclaim: `execute` always
+ * reverts (expiry 0) and there is no fallback address, so nobody else can sweep it. Jaunt gives this
+ * vault to 1Click as the place to return BSC-USD when a swap back to ZEC fails.
+ */
+export function holdAction(token: Address): Action {
+  return {
+    token,
+    amount: 0n,
+    maxTip: 0n,
+    target: token,
+    data: "0x",
+    ref: keccak256(stringToHex("JAUNT_HOLD_V1")),
+    fallbackTo: zeroAddress,
+    expiry: 0n,
   };
 }
