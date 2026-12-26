@@ -7,7 +7,7 @@ const ZCASH = "https://blockchair.com/zcash/transaction/";
 const STEPS = [
   { who: "First payer", pill: "Paid", tone: "pill pill-paid", amount: "1.50 USDT", text: "Sent ZEC. The merchant is paid in full.", href: `${BSC}${RESCUE.firstPaid}` },
   { who: "Second payer", pill: "Duplicate", tone: "pill pill-warn", amount: "1.52 USDT", text: "Same invoice. It can't be paid twice, so the money waits.", href: `${BSC}${RESCUE.secondLanded}` },
-  { who: "Taken back", pill: "Shielded", tone: "pill pill-paid", amount: "0.0015 ZEC", text: "One pay code, no BNB. Back in the shielded pool.", href: `${ZCASH}${RESCUE.backZec}` },
+  { who: "Taken back", pill: "Shielded", tone: "pill pill-paid", amount: "0.0016 ZEC", text: "One pay code, no BNB. Back in the shielded pool.", href: `${ZCASH}${RESCUE.backZec}` },
 ];
 
 export function FrostRescue() {

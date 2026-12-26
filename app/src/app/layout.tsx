@@ -89,8 +89,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <a href="https://docs.near-intents.org/" target="_blank" rel="noreferrer">
                 Quotes: NEAR Intents 1Click
               </a>
-              <a href="https://testnet.bscscan.com/address/0x1983b2FC083B3991E6AdF269adbC8b3C7CEd5CBF" target="_blank" rel="noreferrer">
-                Invoices: BNB testnet
+              <a href="https://bscscan.com/address/0xd5b568f29b84069B6A7AAEAD12b95db4D2340A65" target="_blank" rel="noreferrer">
+                Invoices: BNB Chain
               </a>
               <a href="https://messari.io/report/zcash-token-holder-report-q3-2026" target="_blank" rel="noreferrer">
                 Shielded pool: Messari

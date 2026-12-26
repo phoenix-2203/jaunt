@@ -14,6 +14,7 @@ export const metadata: Metadata = { title: { absolute: "Jaunt · Pay BNB Chain i
 export const revalidate = 60;
 
 const REPO = "https://github.com/phoenix-2203/JAUNT";
+const m = CHAINS[56];
 const t = CHAINS[97];
 
 /** Superscript footnote marker linking to the notes above the footer. */
@@ -52,7 +53,7 @@ export default async function Home() {
               <br />
               from <b>private ZEC.</b>
             </h1>
-            <p className="lead">Paid twice? Take it back. Need proof? You have it.</p>
+            <p className="lead">If anything goes wrong, take it back. If anyone asks, prove you paid.</p>
           </div>
           <FrostRescue />
           <div className="hero-foot">
@@ -223,10 +224,10 @@ export default async function Home() {
                   <td data-label="Jaunt" className="yes">Yes</td>
                 </tr>
                 <tr>
-                  <th scope="row">Money back if it lands late or wrong</th>
-                  <td data-label="Unshield, then pay from an EVM wallet">From your own wallet</td>
-                  <td data-label="Swap straight to the merchant">No</td>
-                  <td data-label="Jaunt" className="yes">Pay code, no BNB needed</td>
+                  <th scope="row">A second or late payment</th>
+                  <td data-label="Unshield, then pay from an EVM wallet">Blocked by the invoice contract</td>
+                  <td data-label="Swap straight to the merchant">Goes to the merchant</td>
+                  <td data-label="Jaunt" className="yes">Your pay code takes it back, no BNB needed</td>
                 </tr>
                 <tr>
                   <th scope="row">Payer can prove they paid</th>
@@ -259,9 +260,9 @@ export default async function Home() {
           </h2>
           <Stats
             items={[
+              { value: String(board?.paid.mainnet || MEASURED.payments), unit: "invoices paid with real ZEC", note: "BNB Smart Chain, read live. All by the builder so far" },
               { value: String(TESTS.solidity), unit: "Solidity tests", note: `${TESTS.invariants} invariants, ${TESTS.fuzzRuns} random runs each` },
               { value: "0", unit: "admin keys", note: "no owner, pause or upgrade" },
-              { value: String(board?.paid.testnet ?? 3), unit: "invoices paid on testnet", note: "read live from the contract" },
               { value: TESTS.axeChecks.toLocaleString("en-US"), unit: "accessibility checks", note: "light and dark, every page" },
             ]}
           />
@@ -270,13 +271,13 @@ export default async function Home() {
               Check every claim yourself: <code>./scripts/verify-claims.sh</code>
             </p>
             <p>
-              Testnet contracts:{" "}
-              <a href={`${t.explorer}/address/${t.factory ?? ""}`} target="_blank" rel="noreferrer">
-                JauntFactory {t.factory ? short(t.factory) : ""}
+              On BNB Smart Chain:{" "}
+              <a href={`${m.explorer}/address/${m.factory ?? ""}`} target="_blank" rel="noreferrer">
+                JauntFactory {m.factory ? short(m.factory) : ""}
               </a>{" "}
               ·{" "}
-              <a href={`${t.explorer}/address/${t.book ?? ""}`} target="_blank" rel="noreferrer">
-                InvoiceBook {t.book ? short(t.book) : ""}
+              <a href={`${m.explorer}/address/${m.book ?? ""}`} target="_blank" rel="noreferrer">
+                InvoiceBook {m.book ? short(m.book) : ""}
               </a>
               {run && (
                 <>
@@ -287,6 +288,16 @@ export default async function Home() {
                   </a>
                 </>
               )}
+            </p>
+            <p>
+              On testnet:{" "}
+              <a href={`${t.explorer}/address/${t.factory ?? ""}`} target="_blank" rel="noreferrer">
+                JauntFactory {t.factory ? short(t.factory) : ""}
+              </a>{" "}
+              ·{" "}
+              <a href={`${t.explorer}/address/${t.book ?? ""}`} target="_blank" rel="noreferrer">
+                InvoiceBook {t.book ? short(t.book) : ""}
+              </a>
             </p>
             <p>
               <a href="/proof">All proof</a> · <a href={REPO}>Source</a> · <a href={`${REPO}/blob/main/CLAIMS.md`}>Claims</a>
