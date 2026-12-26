@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { CHAINS, isDeployed } from "@/lib/chains";
-import { RUNS, TESTS } from "@/data/proof";
+import { RESCUE, RUNS, TESTS } from "@/data/proof";
 import { short } from "@/lib/format";
+
+const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
 export const metadata: Metadata = { title: "Proof" };
 
@@ -36,6 +38,41 @@ export default function ProofPage() {
             )}
           </dl>
           <p className="muted small">No owner, no admin, no upgrade path, no pause. The factory holds no pooled funds: each payment sits in its own address until it runs.</p>
+        </section>
+
+        <section className="card">
+          <h2>Paid twice, taken back</h2>
+          <p>
+            On {fmtDay(RESCUE.date)}, two payments were made for the same 1.50 USDT invoice on BNB Smart Chain, both in shielded ZEC. The first settled it. The second couldn't pay it again, so its
+            pay code took the money back as shielded ZEC. The payer needed no BNB.
+          </p>
+          <dl className="rows">
+            <div>
+              <dt>First payment</dt>
+              <dd>
+                <a href={`${ZCASH_TX}${RESCUE.firstZec}`}>ZEC sent</a>, then the <a href={`${CHAINS[56].explorer}/tx/${RESCUE.firstPaid}`}>invoice paid</a>
+              </dd>
+            </div>
+            <div>
+              <dt>Second payment</dt>
+              <dd>
+                <a href={`${ZCASH_TX}${RESCUE.secondZec}`}>0.00192197 ZEC sent</a>, then <a href={`${CHAINS[56].explorer}/tx/${RESCUE.secondLanded}`}>1.52 USDT waiting</a> at its own one-time address
+              </dd>
+            </div>
+            <div>
+              <dt>Taken back</dt>
+              <dd>
+                <a href={`${CHAINS[56].explorer}/tx/${RESCUE.reclaim}`}>Signed reclaim</a>, then <a href={`${ZCASH_TX}${RESCUE.backZec}`}>ZEC returned</a> to the shielded pool
+              </dd>
+            </div>
+            <div>
+              <dt>What it cost</dt>
+              <dd>0.02 USDT for the relay and about $0.27 for the swap back.</dd>
+            </div>
+          </dl>
+          <p className="muted small">
+            Both payments were made by the builder. The reclaim was run by a bot that copied the relay's transaction to earn the 0.02 fee; it could only send the money where the pay code had signed.
+          </p>
         </section>
 
         <section className="card">

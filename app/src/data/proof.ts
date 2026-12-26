@@ -13,7 +13,29 @@ export type ProofRun = {
   note?: string;
 };
 
+/** A duplicate payment taken back as ZEC on mainnet. Checked by npm run verify:mainnet. */
+export const RESCUE = {
+  invoiceId: "4",
+  date: "2026-12-26",
+  firstZec: "59a59a9220523a20ab16b50a6c8a308aa517e3c51f3c8d78cb625081b4e60494",
+  firstPaid: "0xb636186ef9b9bdbd3b0fd4a13a99b982ac4c2bd331e63a46e207f85c260b3ddf",
+  secondZec: "6d187efeae71f4c8182a52c1a5f35dd4985282d24629a9f62064bf6ce4f8e4fe",
+  secondLanded: "0xc7cfe0dc69414abbff45160998a1d99f35daa64e01341ca17ae79ca5fc5aea20",
+  reclaim: "0x5b7c4e876c5720878b5d9bc16884ce855791bbfa4b3613ca5fcd265fae7e4d33",
+  backZec: "0b2c2c4b8406a70ac2ba6b2ddf07967aca24d54e7d632cc7dce186f52c3e987f",
+};
+
 export const RUNS: ProofRun[] = [
+  {
+    label: "The first of two payments for the same 1.50 USDT invoice settled it. The second was taken back: see above",
+    date: "2026-12-26",
+    chainId: 56,
+    zecTx: "59a59a9220523a20ab16b50a6c8a308aa517e3c51f3c8d78cb625081b4e60494",
+    depositTx: "0x236377c0413f451d5b3e899aa79ca0bf91b31322c8f70c29c9869e71f7ea1fa9",
+    executeTx: "0xb636186ef9b9bdbd3b0fd4a13a99b982ac4c2bd331e63a46e207f85c260b3ddf",
+    invoiceId: "4",
+    note: "Both payments were made by the builder, from two browser profiles.",
+  },
   {
     label: "Shielded ZEC sent by hand to the quoted address paid a 2 USDT invoice",
     date: "2026-12-26",
