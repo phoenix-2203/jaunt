@@ -12,7 +12,7 @@ A merchant creates an invoice on BNB Chain and sends a link. The payer opens it,
 | Chain | BNB Smart Chain (56); BNB testnet (97) for the labelled simulator |
 | Swap | NEAR Intents 1Click, exact-output ZEC → BSC-USD |
 | Wallets | Noir Wallet (one click, `@noir-wallet/sdk`), any ZIP-321 Zcash wallet by QR |
-| Tests | 48 Solidity (5 fuzzed invariants), 13 integration tests on a local chain, 11 SDK and executor, browser walk with accessibility checks, all in CI |
+| Tests | 48 Solidity (5 fuzzed invariants), 14 integration tests on a local chain, 15 SDK and executor, browser walk with accessibility checks, all in CI |
 | Every claim | [CLAIMS.md](CLAIMS.md), checked by `./scripts/verify-claims.sh` |
 | Licence | MIT |
 
@@ -45,7 +45,7 @@ sequenceDiagram
   M-->>P: pay link (note after #, never sent to a server)
   P->>P: make pay code → reclaim key + receipt key
   Note over P,V: Jaunt address = CREATE2(action "pay invoice #0", reclaim key)
-  P->>N: quote: exactly 25.02 USDT to the Jaunt address, refunds to payer's u1
+  P->>N: quote: exactly 25.02 USDT to the Jaunt address, refunds to a one-time u1
   P->>Z: Noir sends exactly the quoted ZEC from shielded funds
   Z->>N: deposit
   N->>V: 25.02 BSC-USD
@@ -55,7 +55,7 @@ sequenceDiagram
   P->>B: later: prove the receipt by signing a check phrase
 ```
 
-If the swap fails, NEAR Intents refunds the ZEC. If the USDT lands but can't pay (the invoice was paid another way, say), the pay code sends it to any BNB Chain address through a relay, with no BNB needed. If nobody acts by the due date, it goes to the merchant as credit.
+If the swap fails, NEAR Intents refunds the ZEC to a one-time shielded address made from the pay code. If the USDT lands but can't pay (someone else paid the invoice first, say), the pay code takes it back, as ZEC through NEAR Intents or as USDT at any BNB Chain address. A relay submits it, so the payer needs no BNB; it keeps 0.02 USDT. This works until the due date. After that, anyone can send the money on to the merchant as credit.
 
 ## Screens
 
@@ -70,7 +70,7 @@ If the swap fails, NEAR Intents refunds the ZEC. If the USDT lands but can't pay
 | **Hidden** | Which Zcash wallet paid. The ZEC leaves the shielded pool; on BNB Chain the payment comes from NEAR Intents into a one-time address. |
 | **Public, by design** | The invoice: amount, merchant address, due date, and that it was paid. Only a hash of the merchant's note goes on chain. |
 | **Linkable** | The swap. NEAR Intents' ZEC deposit address is transparent (`t1…`, checked Dec 19, 2026), and anyone can ask 1Click which Jaunt address a deposit paid. Timing and amount can be matched. |
-| **Refund address** | Public today. 1Click's status for a deposit, which anyone can read, includes the Zcash refund address (checked Dec 26, 2026). With Noir that is the payer's own shielded address, so payments made from the same address can be linked to each other. Fix in progress: one-time refund addresses or 1Click's confidential mode. |
+| **Refund address** | Public, but one-time. 1Click's status for a deposit, which anyone can read, includes the Zcash refund address (checked Dec 26, 2026). Jaunt gives it a fresh shielded address made from the pay code, so it doesn't lead to the payer's other payments. A payer who types in their own address gives that up. |
 | **Seen by services** | NEAR Intents sees the swap and the refund address. Jaunt's server sees page loads like any website; the executor never sees the payer's IP (requests go through the app). |
 
 Details in [PRIVACY.md](PRIVACY.md).
@@ -108,8 +108,8 @@ Deposit and intent addresses are an existing pattern (Daimo Pay, Relay, Eco). Wh
 
 | Tech | What it does here | Where |
 |---|---|---|
-| Shielded ZEC | The payer pays from their shielded balance; refunds go to their unified address | [`PayFlow.tsx`](app/src/app/pay/%5Bchain%5D/%5Bid%5D/PayFlow.tsx) |
-| Noir Wallet | One-click pay: connect, use the payer's shielded address for refunds, send exactly the quoted ZEC with `fundingSource: "shielded"` | `payWithNoir` in [`PayFlow.tsx`](app/src/app/pay/%5Bchain%5D/%5Bid%5D/PayFlow.tsx), `@noir-wallet/sdk` 2.2.1 |
+| Shielded ZEC | The payer pays from their shielded balance; refunds go to a one-time shielded address derived from the pay code with the official `orchard` crate ([`sdk/zcash-address`](sdk/zcash-address)) | [`PayFlow.tsx`](app/src/app/pay/%5Bchain%5D/%5Bid%5D/PayFlow.tsx) |
+| Noir Wallet | One-click pay: connect, send exactly the quoted ZEC with `fundingSource: "shielded"` | `payWithNoir` in [`PayFlow.tsx`](app/src/app/pay/%5Bchain%5D/%5Bid%5D/PayFlow.tsx), `@noir-wallet/sdk` 2.2.1 |
 | ZIP-321 | Payment QR and link for any Zcash wallet | [`sdk/src/zip321.ts`](sdk/src/zip321.ts) |
 | NEAR Intents 1Click | Exact-output ZEC → BSC-USD quote to the Jaunt address, status tracking, deposit hint | [`sdk/src/oneclick.ts`](sdk/src/oneclick.ts), [`app/src/app/api/quote/route.ts`](app/src/app/api/quote/route.ts) |
 | BNB Smart Chain | CREATE2 Jaunt addresses, invoice settlement in BSC-USD, receipt verification, gas cheap enough for a 0.02 USDT tip (about $0.01 per execution at 0.05 gwei) | [`contracts/contracts/`](contracts/contracts) |
@@ -120,7 +120,7 @@ Deposit and intent addresses are an existing pattern (Daimo Pay, Relay, Eco). Wh
 | Check | Result | How to rerun |
 |---|---|---|
 | Contract tests | 48 pass, incl. 5 invariants over 512 random sequences each | `npm test --workspace contracts` |
-| Integration tests on a local chain | 13 pass (SDK parity, executor, race, policy) | same |
+| Integration tests on a local chain | 14 pass (SDK parity, executor, race, policy) | same |
 | SDK and executor unit tests | 9 + 2 pass | `npm test --workspace sdk`, `--workspace executor` |
 | Real BSC-USD on a mainnet fork | 2 pass; paying an invoice through a new Jaunt address costs 317,427 gas | `BSC_RPC_URL=… npm run test:fork --workspace contracts` |
 | Browser walk | create, pay, execute, receipt, forged proof rejected, reclaim, wallet invoice | `./scripts/e2e-local.sh` |
@@ -140,7 +140,9 @@ These are automated tests and an AI-assisted security review, not an audit.
 
 **Known limits:**
 - The swap's timing and amount are public and can be matched (see above).
-- Reclaims return USDT on BNB Chain, not ZEC: 1Click quoted no swap starting on BNB Chain when checked (Dec 18, 2026).
+- Taking money back as ZEC costs about $0.26 plus the swap's spread, and 1Click's minimum is about 1.08 USDT (quotes checked Dec 26, 2026). It has run with live quotes on a local chain, not yet with real money.
+- A refund to the one-time Zcash address is recovered by restoring its 24 words in a Zcash wallet. The address is checked against the library Zcash wallets use (`zcash_keys`); a real refund hasn't been restored yet.
+- 1Click's confidential mode would also hide the swap itself. It needs a partner key Jaunt doesn't have.
 - Merchant identity isn't verified. The pay page shows the payee address and tells payers to confirm it with whoever sent the link.
 - Credit swept to a merchant after the due date has no on-chain receipt check; the payer signs with the receipt key and the merchant checks the `FallbackCredit` event.
 - A pay code kept in the browser can be read by anyone with that device. Keeping it there is optional.
@@ -186,7 +188,7 @@ To deploy and run it yourself on BNB testnet or mainnet, follow [docs/DEPLOY.md]
 
 - Mainnet deployment and a first real payment from Noir, with every hash published.
 - Merchant notifications when an invoice is paid.
-- Refunds back to ZEC when 1Click supports swaps that start on BNB Chain.
+- 1Click's confidential mode, once Jaunt has a partner key.
 - Invoices in more BNB Chain stablecoins.
 
 ## Team

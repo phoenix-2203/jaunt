@@ -15,6 +15,8 @@
    "tests": ["test_receiptCommitmentStored", "test_verifyReceiptAcceptsHolder", "test_verifyReceiptRejectsOthers", "test_verifyReceiptFalseWhenUnpaid", "a pay code's two derived keys pay, prove and decode end to end"]},
   {"id": "C8", "claim": "The SDK predicts the same address, hashes and signatures as the contracts.",
    "tests": ["hashAction, predictVault and receiptFor match the contracts", "a payment funded at the SDK-predicted address executes", "an SDK-signed reclaim is accepted"]},
+  {"id": "C11", "claim": "Money returned by a failed swap back to ZEC sits at an address only the payer's pay code can move.",
+   "tests": ["a hold vault obeys only the payer's reclaim: nobody can execute or sweep it"]},
   {"id": "C9", "claim": "The executor only runs exact payments of unpaid invoices, sends one transaction at a time, and caps how many payments wait.",
    "tests": ["refuses actions that aren't a matching invoice payment", "sends one execute transaction when two ticks overlap", "caps how many payments wait at once", "rejects a claimed vault that does not match the action and key"]},
   {"id": "C10", "claim": "It works with the real BSC-USD token on a fork of BNB Smart Chain.",
