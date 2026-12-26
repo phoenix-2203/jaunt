@@ -9,6 +9,7 @@
     "app"
   ],
   "scripts": {
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "verify:mainnet": "node --experimental-strip-types scripts/verify-mainnet.mts"
   }
 }
