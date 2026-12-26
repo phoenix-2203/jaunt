@@ -129,6 +129,7 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
 
   // Tell the executor about this vault (through the app, so it never sees the payer's IP).
   const [registerError, setRegisterError] = useState("");
+  const [registerTry, setRegisterTry] = useState(0);
   useEffect(() => {
     if (!plan || !keys || !saved || expired || registered !== "no") return;
     if (!c.executorUrl) return setRegistered("skipped");
@@ -143,8 +144,11 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
         setRegisterError(b.error ?? "The executor didn't accept this payment.");
         setRegistered("skipped");
       })
-      .catch(() => setRegistered("skipped"));
-  }, [plan, keys, saved, expired, registered, c.executorUrl, chainId]);
+      .catch(() => {
+        setRegisterError("The executor didn't answer.");
+        setRegistered("skipped");
+      });
+  }, [plan, keys, saved, expired, registered, registerTry, c.executorUrl, chainId]);
 
   /**
    * 1Click publishes a swap's refund address, so by default it is a one-time address made from the pay
@@ -399,7 +403,26 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
             </div>
           </dl>
 
-          {c.live ? (
+          {c.live && registered !== "yes" && !quote && !noirTx ? (
+            // Real money: don't offer a way to pay until an executor says it's watching this address.
+            registered === "no" ? (
+              <p className="muted">Checking that an executor is ready to settle this payment…</p>
+            ) : (
+              <>
+                <p className="notice warn">No executor has confirmed this payment yet, so paying is switched off. Nothing has been sent.</p>
+                <button
+                  className="btn"
+                  onClick={() => {
+                    setRegisterError("");
+                    setRegistered("no");
+                    setRegisterTry((n) => n + 1);
+                  }}
+                >
+                  Try again
+                </button>
+              </>
+            )
+          ) : c.live ? (
             <>
               {noirFound && !noirTx && (
                 <div className="stack">

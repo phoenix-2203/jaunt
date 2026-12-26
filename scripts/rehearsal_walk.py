@@ -106,6 +106,19 @@ with sync_playwright() as p:
     expect(pt.get_by_text("signature on this quote doesn't check out")).to_be_visible(timeout=60000)
     assert pt.evaluate("window.__noirSent") == []
 
+    # With no executor answering, the page offers no way to pay real money. Once one answers, it does.
+    ctx4 = b.new_context(); ctx4.add_init_script(NOIR)
+    pn = ctx4.new_page(); pn.route("**/api/register", lambda r: r.abort())
+    pn.goto(f"{BASE}/pay/bsc/{INV}")
+    pn.get_by_role("button", name="Make my pay code").click()
+    pn.get_by_role("button", name="I saved it. Continue").click()
+    expect(pn.get_by_text("paying is switched off")).to_be_visible(timeout=30000)
+    expect(pn.get_by_role("button", name="Pay with Noir")).to_have_count(0)
+    expect(pn.get_by_role("button", name="Get a live quote")).to_have_count(0)
+    pn.unroute("**/api/register")
+    pn.get_by_role("button", name="Try again").click()
+    expect(pn.get_by_role("button", name="Pay with Noir")).to_be_visible(timeout=30000)
+
     # A second person opens the same invoice and gets a quote too. Both payments then arrive.
     ctx2 = b.new_context(); ctx2.add_init_script(NOIR)
     pg2, body2 = open_payment(ctx2, BASE, INV)
