@@ -6,11 +6,16 @@
   "private": true,
   "type": "module",
   "main": "src/index.ts",
-  "exports": { ".": "./src/index.ts" },
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "scripts": {
     "test": "node --test --experimental-strip-types test/*.test.ts"
   },
   "dependencies": {
-    "viem": "^2.58.14"
+    "viem": "^2.58.14",
+    "@noble/curves": "^1.9.0",
+    "@scure/base": "^1.2.6",
+    "@scure/bip39": "^1.6.0"
   }
 }

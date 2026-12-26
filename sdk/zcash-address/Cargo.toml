@@ -1,0 +1,26 @@
+[package]
+name = "jaunt-zcash-address"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+description = "Derives the shielded Zcash address of a wallet seed (ZIP 32, account 0), for Jaunt's one-time refund addresses"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+orchard = { version = "0.17", default-features = false }
+zcash_address = "0.15"
+zip32 = "0.3"
+zcash_protocol = "0.12"
+
+[dev-dependencies]
+zcash_keys = { version = "0.18", features = ["orchard", "sapling"] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
