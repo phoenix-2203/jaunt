@@ -152,7 +152,7 @@ const CARDS: Card[] = [
     run: "NEAR Intents delivers exactly the invoice plus the tip. The browser refuses a quote for any other address or amount.",
     mock: ({ zec }) => <QuoteMock zec={zec} />,
     sheet: {
-      points: ["Live exact-output quote from the 1Click API", "Pay with Noir in one click, or by ZIP-321 QR", "Overpaying is refunded; a failed swap refunds your ZEC", "Quotes whose fees could land short are refused"],
+      points: ["Live exact-output quote from the 1Click API", "Pay with Noir in one click, or by ZIP-321 QR", "A failed swap refunds your ZEC to a one-time shielded address", "Quotes whose fees could land short are refused"],
       stat: ["~8 min", "from ZEC to USDT on BNB Chain"],
       primary: ["Get a live quote", "/app"],
       secondary: ["1Click API", "https://docs.near-intents.org/near-intents/integration/distribution-channels/1click-api"],

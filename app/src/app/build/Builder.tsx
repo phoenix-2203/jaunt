@@ -14,7 +14,7 @@ const c = CHAINS[97];
 const SNIPPET = `import { createPublicClient, http } from "viem";
 import { bscTestnet } from "viem/chains";
 import {
-  newPayKeys, invoiceAction, predictVault, zecToBscQuoteBody, zip321Uri,
+  newPayKeys, invoiceAction, predictVault, refundWalletFromCode, assertQuote, zecToBscQuoteBody, zip321Uri,
   invoiceBookAbi, jauntFactoryViewAbi, OneClickClient, DEFAULT_MAX_TIP,
 } from "@jaunt/sdk";
 
@@ -35,14 +35,16 @@ const codeHash = await chain.readContract({ address: FACTORY, abi: jauntFactoryV
 const vault = predictVault(FACTORY, codeHash, action, keys.reclaimKey);
 
 // 3. An exact-output NEAR Intents quote that delivers to that address (mainnet).
-const { quote } = await new OneClickClient().quote(zecToBscQuoteBody({
+const refund = await refundWalletFromCode(keys.code); // a one-time shielded address
+const signed = await new OneClickClient().quote(zecToBscQuoteBody({
   vault, amountOut: inv.amount + DEFAULT_MAX_TIP,
-  refundTo: payerShieldedAddress, // u1… from Noir
+  refundTo: refund.address,
   deadline: new Date(Date.now() + 30 * 60_000),
 }));
+assertQuote(signed, { recipient: vault, refundTo: refund.address }); // 1Click signed it
 
 // 4. Pay it with Noir, or show this as a QR code.
-const uri = zip321Uri(quote.depositAddress, BigInt(quote.amountIn), "Jaunt payment");`;
+const uri = zip321Uri(signed.quote.depositAddress, BigInt(signed.quote.amountIn), "Jaunt payment");`;
 
 export function Builder() {
   const [id, setId] = useState("0");
@@ -71,7 +73,7 @@ export function Builder() {
     [invoice, codeHash, keys],
   );
   const body = plan
-    ? zecToBscQuoteBody({ vault: plan.vault, amountOut: plan.fundAmount, refundTo: "u1… your payer's shielded address", deadline: new Date(Date.now() + 30 * 60_000), dry: true })
+    ? zecToBscQuoteBody({ vault: plan.vault, amountOut: plan.fundAmount, refundTo: "u1… one-time address from the pay code", deadline: new Date(Date.now() + 30 * 60_000), dry: true })
     : undefined;
 
   async function copy() {
