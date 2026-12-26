@@ -39,6 +39,8 @@ The script runs the tests named below (listed in `scripts/claims.json`) and fail
 | F7 | The refund address given to NEAR Intents is a new shielded address for each payment, owned by the wallet its 24 words restore. | `sdk/test/refund.test.ts`; `sdk/zcash-address/tests` checks it against `zcash_keys`, the library Zcash wallets are built on |
 | F8 | The browser only uses a deposit address that 1Click signed for this exact swap. | `sdk/test/quote-signature.test.ts` (a real quote, then altered ones); the rehearsal swaps in another address and checks Noir is never asked |
 | F9 | Real shielded ZEC has paid a real BNB Smart Chain invoice in USDT, and every leg can be checked. | `npm run verify:mainnet`: Zcash transaction with no transparent inputs, NEAR Intents status, delivery of the full 2.02 USDT to the one-time address, and the invoice paid from it (invoice #0, Dec 26, 2026) |
+| F10 | On mainnet, a duplicate payment was taken back as shielded ZEC by a payer who needed no BNB. | `npm run verify:mainnet`, "the second takes the money back" (invoice #4, Dec 26, 2026) |
+| F11 | On mainnet, a stranger who ran Jaunt's transactions first got the 0.02 tip and nothing else. | `npm run verify:mainnet` (invoices #1 and #4, and the reclaim, were run by contract `0x6168f573415c22cFBEEE09e1182449FEAd6883A9`) |
 | F4 | Every page meets WCAG 2.1 AA checks in light and dark mode, and fits a 375 px phone. | axe-core step in `scripts/e2e_walk.py` |
 | F5 | Malformed input to any API route or executor endpoint gets a clean error, never a crash. | `scripts/api_fuzz.py` |
 
@@ -61,5 +63,5 @@ The script runs the tests named below (listed in `scripts/claims.json`) and fail
 
 ## Not yet proven (needs mainnet)
 
-- A real rescue back to ZEC, and a real refund restored from the 24 words in a Zcash wallet.
+- A real refund to a one-time address, restored from its 24 words in a Zcash wallet.
 - A payment by someone other than the builder.

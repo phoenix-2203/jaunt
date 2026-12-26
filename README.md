@@ -140,7 +140,7 @@ These are automated tests and an AI-assisted security review, not an audit.
 
 **Known limits:**
 - The swap's timing and amount are public and can be matched (see above).
-- Taking money back as ZEC costs about $0.26 plus the swap's spread, and 1Click's minimum is about 1.08 USDT (quotes checked Dec 26, 2026). It has run with live quotes on a local chain, not yet with real money.
+- Taking money back as ZEC costs about $0.26 plus the swap's spread, and 1Click's minimum is about 1.08 USDT (quotes checked Dec 26, 2026). It ran with real money on Dec 26, 2026: 1.52 USDT became 0.0015 ZEC.
 - A refund to the one-time Zcash address is recovered by restoring its 24 words in a Zcash wallet. The address is checked against the library Zcash wallets use (`zcash_keys`); a real refund hasn't been restored yet.
 - 1Click's confidential mode would also hide the swap itself. It needs a partner key Jaunt doesn't have.
 - Merchant identity isn't verified. The pay page shows the payee address and tells payers to confirm it with whoever sent the link.
@@ -182,11 +182,13 @@ To deploy and run it yourself on BNB testnet or mainnet, follow [docs/DEPLOY.md]
 | Hosted testnet demo | **Live**: [jauntpay.vercel.app](https://jauntpay.vercel.app), with the executor on its own server. Walked end to end in a browser on Dec 20, 2026: [swap simulated](https://testnet.bscscan.com/tx/0xe9fa76817655f57684a2fbfa49a010135e8c93dd9cdc432fde3eb4cb04665e81), invoice #2 paid by the executor, receipt proof valid, tampered proof rejected |
 | BNB Smart Chain mainnet contracts | **Live** (Dec 26, 2026): [JauntFactory](https://bscscan.com/address/0x8914a780af469CbA642584FA70641474C4e24526), [InvoiceBook](https://bscscan.com/address/0xd5b568f29b84069B6A7AAEAD12b95db4D2340A65). Same code as testnet. Source verified on Sourcify, exact match ([factory](https://sourcify.dev/server/repo-ui/56/0x8914a780af469CbA642584FA70641474C4e24526), [invoice book](https://sourcify.dev/server/repo-ui/56/0xd5b568f29b84069B6A7AAEAD12b95db4D2340A65)) |
 | First real payment from shielded ZEC | **Done** (Dec 26, 2026; paid by the builder to the builder's own merchant address): [0.00257505 ZEC from Noir](https://blockchair.com/zcash/transaction/d81ed3336c4128c852092f1f28c880a455ffce492e18034faa5a339b9d63a2b6), no transparent inputs → NEAR Intents [delivers 2.02 USDT](https://bscscan.com/tx/0xf4b9e9721f4131832ca8212e47e9fc7c07e81c9b1442ecf7d0af702c87f77d74) to a one-time address → the executor [pays invoice #0](https://bscscan.com/tx/0x375601ad70d5feaaa97a373f41c3a9d65712b9406f19efba4e206b1d83b12aa3), 2 USDT to the merchant. Check every leg with no keys: `npm run verify:mainnet` |
+| Duplicate payment taken back as ZEC | **Done** (Dec 26, 2026; both payments by the builder): two payments for invoice #4. The [first settled it](https://bscscan.com/tx/0xb636186ef9b9bdbd3b0fd4a13a99b982ac4c2bd331e63a46e207f85c260b3ddf); the [second](https://bscscan.com/tx/0xc7cfe0dc69414abbff45160998a1d99f35daa64e01341ca17ae79ca5fc5aea20) landed at its own address, its [signed reclaim](https://bscscan.com/tx/0x5b7c4e876c5720878b5d9bc16884ce855791bbfa4b3613ca5fcd265fae7e4d33) ran with no BNB from the payer, and [the ZEC came back shielded](https://blockchair.com/zcash/transaction/0b2c2c4b8406a70ac2ba6b2ddf07967aca24d54e7d632cc7dce186f52c3e987f). It cost 0.02 USDT plus about $0.27 for the swap |
+| Stranger tried to profit | **Held** (Dec 26, 2026): a front-running bot copied the executor's transactions for [invoice #1](https://bscscan.com/tx/0xb1c947b38b86746b210535e0d9d167007eec1f1db1f3d48b468c11be4f2cef04), [invoice #4](https://bscscan.com/tx/0xb636186ef9b9bdbd3b0fd4a13a99b982ac4c2bd331e63a46e207f85c260b3ddf) and the [reclaim](https://bscscan.com/tx/0x5b7c4e876c5720878b5d9bc16884ce855791bbfa4b3613ca5fcd265fae7e4d33). It earned the 0.02 USDT tip each time and could do nothing else: the merchant and the payer got exactly what was committed |
 | Landing page and brand | **Live**: departure-board design; logo kit in [docs/brand](docs/brand) |
 
 ## Roadmap (plan)
 
-- A real duplicate payment on mainnet, taken back as private ZEC, with every hash published.
+- A real payment from someone other than the builder.
 - Merchant notifications when an invoice is paid.
 - 1Click's confidential mode, once Jaunt has a partner key.
 - Invoices in more BNB Chain stablecoins.
