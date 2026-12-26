@@ -13,8 +13,14 @@ if [ -n "${BSC_RPC_URL:-}" ]; then
   (cd contracts && npm run test:fork 2>&1) | sed 's/\x1b\[[0-9;]*m//g' >>"$OUT"
 fi
 echo "running SDK and executor tests…"
-npm test --workspace sdk >/dev/null 2>&1 && echo "SDK: pass" || echo "SDK: FAIL"
-npm test --workspace executor >/dev/null 2>&1 && echo "executor: pass" || echo "executor: FAIL"
+UNIT_FAILED=
+for w in sdk executor; do
+  LOG=$(mktemp)
+  if npm test --workspace $w -- --test-reporter=tap >"$LOG" 2>&1; then echo "$w: pass"; else echo "$w: FAIL"; UNIT_FAILED="$UNIT_FAILED $w"; fi
+  sed -n 's/^ok [0-9]* - /    ✔ /p' "$LOG" >>"$OUT"
+  rm -f "$LOG"
+done
+export UNIT_FAILED
 node - "$OUT" <<'JS'
 const fs = require("fs");
 const out = fs.readFileSync(process.argv[2], "utf8");
@@ -30,6 +36,7 @@ for (const c of claims) {
 }
 const failing = (out.match(/(\d+) failing/) || [])[1];
 if (failing) { console.log(`\n${failing} test(s) failing in the suite`); bad++; }
+if (process.env.UNIT_FAILED) { console.log(`\nfailing unit tests:${process.env.UNIT_FAILED}`); bad++; }
 console.log(bad ? `\n${bad} claim(s) not proven` : "\nevery claim proven by passing tests");
 process.exit(bad ? 1 : 0);
 JS
