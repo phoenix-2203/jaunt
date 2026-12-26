@@ -84,7 +84,7 @@ Only after step 4 passes and a testnet payment has gone through end to end. Rehe
 |---|---|---|---|
 | Mainnet deployer | `0x01401DfBBe183d2006DCb8808242CF80b49a0855` | 0.001 BNB | deploys two contracts (2.1M gas, about 0.0001 BNB at 0.05 gwei) |
 | Mainnet executor | `0xb77E6195F7B300E2983E85C741e08C421b07A14C` | 0.001 BNB | preflight asks for at least 0.001; about 60 payments at 0.05 gwei (336k gas each) |
-| Your Noir wallet | your shielded address | about 0.01 ZEC (~$6) | a 1 USDT test, a 2 USDT payment, a refund test and a reclaim test; nearly all comes back as USDT to your merchant address |
+| A new Noir wallet, used only for these tests | its shielded address | about 0.012 ZEC (~$10 at Dec 26 quotes) | a 1 USDT test (0.0013), one 2 USDT invoice paid twice (2 × 0.0026), an underpaid swap that refunds (0.001), Zcash fees and a margin. Expect to lose $1 to $1.50 in fees and spread; the rest comes back as USDT and ZEC |
 
 Both keys are fresh and only for mainnet; they live in the gitignored `.secrets/mainnet-keys.json` and never go in the repo or in chat. The testnet keys are never used on mainnet.
 
@@ -94,5 +94,5 @@ Both keys are fresh and only for mainnet; they live in the gitignored `.secrets/
 2. Executor on the VPS: put the mainnet env file (`CHAIN_ID=56`, the mainnet `FACTORY_ADDRESS` and `INVOICE_BOOK`, the mainnet executor key) at `/root/jaunt-executor-bsc.env` with mode 600, then run `sudo ./scripts/vps-executor-bsc.sh /root/jaunt-executor-bsc.env` from the repo. It starts a second container next to the testnet one (`127.0.0.1:18789`, volume `jaunt-data-bsc`), adds the Caddy site `jaunt-exec-bsc.104-251-218-80.sslip.io`, and refuses to start while the addresses are still zero.
 3. Vercel: set `NEXT_PUBLIC_BSC_FACTORY`, `NEXT_PUBLIC_BSC_BOOK` and `NEXT_PUBLIC_BSC_EXECUTOR_URL`, then redeploy.
 4. Preflight with `CHAIN_ID=56`, `TOKEN=0x55d398326f99059fF775485246999027B3197955` and the executor URL. Every line must say ok.
-5. First real payment: create a 5 USDT invoice on the live site with your BNB Chain wallet, open its pay link, make and save the pay code, Pay with Noir. Watch the tracker until it says paid, then make a proof link.
+5. Real payments, in this order. (a) A 1 USDT invoice, paid with Noir. Wait for paid, then make a proof link. (b) One 2 USDT invoice, opened in two browser profiles; get both quotes before sending either, because the app won't quote a paid invoice. Pay both. One settles; on the other, choose *Take it back* and send it back as ZEC. Keep the invoice at 2 USDT or more: 1Click's minimum for the way back is about 1.08 USDT. (c) Send less ZEC than a quote asks for, and wait for the refund to the one-time address. (d) Restore that pay code's 24 words in a Zcash wallet and check the refund and the rescued ZEC are there.
 6. Record the Zcash transaction, the 1Click deposit address, the BSC delivery transaction and the execute transaction in `app/src/data/proof.ts` and the README.
