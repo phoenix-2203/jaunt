@@ -7,12 +7,14 @@
 //   3. BNB Chain: that delivery put the USDT into the payment's one-time Jaunt address.
 //   4. BNB Chain: one transaction (the executor's, or anyone's) deployed that address and paid the invoice from it.
 //   5. BNB Chain: the invoice reads as paid, and its receipt commitment matches the Paid event.
+// Each rescue is a duplicate payment taken back: it landed after the invoice was settled, the payer's signed
+// reclaim sent it to NEAR Intents, and it came back as shielded ZEC.
 // Env (optional): RPC_URL (default a public BSC node), EVIDENCE (default proof/mainnet.json),
 // ONE_CLICK_URL, CHAIN_ID (56; a fork may use another RPC with the same id).
 import { readFileSync } from "node:fs";
 import { createPublicClient, decodeEventLog, formatUnits, getAddress, http, parseAbiItem, type Address, type Hex } from "viem";
 import { bsc } from "viem/chains";
-import { invoiceBookAbi, jauntFactoryViewAbi, OneClickClient, ONE_CLICK_URL } from "@jaunt/sdk";
+import { invoiceBookAbi, jauntFactoryViewAbi, OneClickClient, ONE_CLICK_ASSETS, ONE_CLICK_URL, type OneClickStatusResponse } from "@jaunt/sdk";
 
 type Payment = {
   label: string;
@@ -26,7 +28,21 @@ type Payment = {
   /** BNB Chain transaction in which the executor paid the invoice. */
   payTx: Hex;
 };
-type Evidence = { chainId: number; factory: Address; book: Address; token: Address; payments: Payment[] };
+/** A second payment for an invoice somebody else had already settled, taken back as ZEC. */
+type Rescue = {
+  label: string;
+  invoiceId: number;
+  depositAddress: string;
+  zcashTx: string;
+  deliveryTx: Hex;
+  /** BNB Chain transaction that ran the payer's signed reclaim. */
+  reclaimTx: Hex;
+  /** NEAR Intents (1Click) deposit address on BNB Chain that the reclaim paid. */
+  returnDepositAddress: Address;
+  /** Zcash transaction that delivered the ZEC back. */
+  returnZcashTx: string;
+};
+type Evidence = { chainId: number; factory: Address; book: Address; token: Address; payments: Payment[]; rescues?: Rescue[] };
 
 const evidencePath = process.env.EVIDENCE ?? new URL("../proof/mainnet.json", import.meta.url).pathname;
 const ev = JSON.parse(readFileSync(evidencePath, "utf8")) as Evidence;
@@ -44,7 +60,37 @@ const line = (tag: "PASS" | "FAIL" | "WARN" | "SKIP", what: string, detail = "")
 const check = (good: boolean, what: string, detail = "") => line(good ? "PASS" : "FAIL", what, detail);
 const same = (a?: string, b?: string) => Boolean(a && b && a.toLowerCase() === b.toLowerCase());
 
-console.log(`Jaunt mainnet evidence: ${ev.payments.length} payment(s) from ${evidencePath}`);
+/**
+ * 1Click may leave the Zcash transaction out of its status, so the link is checked on a Zcash explorer: the
+ * listed transaction must pay this deposit address the amount 1Click says it received, from the shielded pool.
+ */
+async function checkZcashDeposit(st: OneClickStatusResponse, depositAddress: string, zcashTx: string) {
+  const details = st.swapDetails as typeof st.swapDetails & { depositedAmount?: string };
+  const origin = (details.originChainTxHashes ?? []).map((h) => h.hash);
+  if (origin.length) check(origin.some((h) => same(h, zcashTx)), "NEAR Intents lists the Zcash transaction as the deposit", origin.join(", "));
+  const tx = await zcashTransaction(zcashTx);
+  if (!tx) return;
+  const hit = tx.outputs.find((o) => o.recipient === depositAddress);
+  check(Boolean(hit) && String(hit!.value) === details.depositedAmount, "the Zcash transaction paid that deposit address exactly what NEAR Intents received", hit ? `${formatUnits(BigInt(hit.value), 8)} ZEC` : "no matching output");
+  check(tx.transparentInputs === 0, "the ZEC came from the shielded pool", `${tx.transparentInputs} transparent inputs`);
+}
+
+/** Reads a transaction from a public Zcash explorer. Warns, rather than fails, when it can't be reached. */
+async function zcashTransaction(hash: string) {
+  try {
+    const r = await fetch(`https://api.blockchair.com/zcash/dashboards/transaction/${hash}`, { signal: AbortSignal.timeout(15_000) });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const j = (await r.json()) as { data?: Record<string, { transaction?: { input_count: number; shielded_value_delta: number }; outputs?: { recipient: string; value: number }[] }> };
+    const tx = j.data?.[hash];
+    if (!tx?.transaction) throw new Error("the explorer doesn't have this transaction yet");
+    return { transparentInputs: tx.transaction.input_count, intoShielded: tx.transaction.shielded_value_delta, outputs: tx.outputs ?? [] };
+  } catch (e) {
+    line("WARN", "couldn't check the Zcash transaction on an explorer just now", (e as Error).message);
+    return undefined;
+  }
+}
+
+console.log(`Jaunt mainnet evidence: ${ev.payments.length} payment(s) and ${ev.rescues?.length ?? 0} rescue(s) from ${evidencePath}`);
 check((await pc.getChainId()) === ev.chainId, "RPC is on the evidence's chain", String(ev.chainId));
 
 for (const p of ev.payments) {
@@ -103,24 +149,52 @@ for (const p of ev.payments) {
   const dest = (st.swapDetails.destinationChainTxHashes ?? []).map((h) => h.hash);
   check(dest.some((h) => same(h, p.deliveryTx)), "NEAR Intents' delivery is the listed BNB Chain transaction", dest.join(", ") || "none");
   check(same(st.quoteResponse.quoteRequest.recipient as string, vault), "the swap's recipient was the one-time Jaunt address", String(st.quoteResponse.quoteRequest.recipient));
-  // 1Click may leave the Zcash transaction out of its status, so the link is checked on a Zcash explorer:
-  // the listed transaction must pay this deposit address the amount 1Click says it received.
-  const details = st.swapDetails as typeof st.swapDetails & { depositedAmount?: string };
-  const origin = (details.originChainTxHashes ?? []).map((h) => h.hash);
-  if (origin.length) check(origin.some((h) => same(h, p.zcashTx)), "NEAR Intents lists the Zcash transaction as the deposit", origin.join(", "));
-  try {
-    const r = await fetch(`https://api.blockchair.com/zcash/dashboards/transaction/${p.zcashTx}`, { signal: AbortSignal.timeout(15_000) });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const j = (await r.json()) as { data?: Record<string, { transaction?: { input_count: number }; outputs?: { recipient: string; value: number }[] }> };
-    const tx = j.data?.[p.zcashTx!];
-    if (!tx?.transaction) throw new Error("the explorer doesn't have this transaction yet");
-    const hit = (tx.outputs ?? []).find((o) => o.recipient === p.depositAddress);
-    check(Boolean(hit) && String(hit!.value) === details.depositedAmount, "the Zcash transaction paid that deposit address exactly what NEAR Intents received", hit ? `${formatUnits(BigInt(hit.value), 8)} ZEC` : "no matching output");
-    check(tx.transaction.input_count === 0, "the ZEC came from the shielded pool", `${tx.transaction.input_count} transparent inputs`);
-  } catch (e) {
-    line("WARN", "couldn't check the Zcash transaction on an explorer just now", (e as Error).message);
-  }
+  await checkZcashDeposit(st, p.depositAddress, p.zcashTx!);
   console.log(`       https://blockchair.com/zcash/transaction/${p.zcashTx}`);
+}
+
+for (const r of ev.rescues ?? []) {
+  console.log(`\n${r.label} (invoice #${r.invoiceId})`);
+  const inv = (await pc.readContract({ address: ev.book, abi: invoiceBookAbi, functionName: "invoice", args: [BigInt(r.invoiceId)] })) as { amount: bigint; paid: boolean };
+  const [reclaim, reclaimTx, delivery] = await Promise.all([pc.getTransactionReceipt({ hash: r.reclaimTx }), pc.getTransaction({ hash: r.reclaimTx }), pc.getTransactionReceipt({ hash: r.deliveryTx })]);
+  let vault: Address | undefined;
+  for (const log of reclaim.logs) {
+    if (!same(log.address, ev.factory)) continue;
+    try {
+      const d = decodeEventLog({ abi: jauntFactoryViewAbi, ...log });
+      if (d.eventName === "Reclaimed") vault = getAddress((d.args as { vault: Address }).vault);
+    } catch {}
+  }
+  const moved = (logs: typeof reclaim.logs, from: string | undefined, to: string | undefined) => {
+    let sum = 0n;
+    for (const log of logs) {
+      if (!same(log.address, ev.token)) continue;
+      try {
+        const d = decodeEventLog({ abi: [transfer], ...log });
+        if ((!from || same(d.args.from, from)) && same(d.args.to, to)) sum += d.args.value;
+      } catch {}
+    }
+    return sum;
+  };
+  const settled = ev.payments.find((p) => p.invoiceId === r.invoiceId);
+  check(inv.paid && Boolean(settled) && delivery.blockNumber > (await pc.getTransactionReceipt({ hash: settled!.payTx })).blockNumber, "the invoice was already paid by another payment when this money landed");
+  check(Boolean(vault), "the factory ran a signed reclaim for this payment's own address", vault ?? "no Reclaimed event");
+  const landed = moved(delivery.logs, undefined, vault);
+  check(landed >= inv.amount, "the duplicate had landed at that address", `${formatUnits(landed, 18)} BSC-USD`);
+  const back = moved(reclaim.logs, vault, r.returnDepositAddress);
+  const tip = landed - back;
+  check(back > 0n && tip <= 20_000_000_000_000_000n, "all of it but the 0.02 relay fee went to the return swap", `${formatUnits(back, 18)} BSC-USD, fee ${formatUnits(tip, 18)}`);
+  check(!same(reclaimTx.from, vault), "somebody else sent the transaction, so the payer needed no BNB", reclaimTx.from);
+  const inSt = await oneClick.status(r.depositAddress);
+  check(inSt.status === "SUCCESS" && same(inSt.quoteResponse.quoteRequest.recipient as string, vault), "NEAR Intents delivered the duplicate to that address", inSt.status);
+  await checkZcashDeposit(inSt, r.depositAddress, r.zcashTx);
+  const outSt = await oneClick.status(r.returnDepositAddress);
+  const q = outSt.quoteResponse.quoteRequest;
+  check(outSt.status === "SUCCESS" && q.destinationAsset === ONE_CLICK_ASSETS.ZEC, "NEAR Intents swapped it back to ZEC", `${outSt.swapDetails.amountOut ? formatUnits(BigInt(outSt.swapDetails.amountOut), 8) : "?"} ZEC`);
+  check(String(q.recipient).startsWith("u1") && (outSt.swapDetails.destinationChainTxHashes ?? []).some((h) => same(h.hash, r.returnZcashTx)), "the listed Zcash transaction sent it to a shielded address", String(q.recipient).slice(0, 16) + "…");
+  const ret = await zcashTransaction(r.returnZcashTx);
+  if (ret) check(ret.intoShielded >= Number(outSt.swapDetails.amountOut), "at least that much ZEC entered the shielded pool in it (the amount is public, the receiver isn't shown on Zcash)", `${formatUnits(BigInt(ret.intoShielded), 8)} ZEC`);
+  console.log(`       https://bscscan.com/tx/${r.reclaimTx}\n       https://blockchair.com/zcash/transaction/${r.returnZcashTx}`);
 }
 
 if (ev.payments.length === 0 && failed === 0) {
