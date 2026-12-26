@@ -5,7 +5,7 @@ import { publicClient, readInvoice } from "./invoice";
 import { getRate, type Rate } from "./rate";
 
 export type BoardRow = { kind: "quote" | "invoice"; from: string; to: string; amount: string; eta: string; status: "LIVE" | "PAID" | "OPEN" | "EXPIRED"; chain: string; href?: string };
-export type BoardData = { rows: BoardRow[]; quote?: Rate; invoices: number; paid: number; at: string };
+export type BoardData = { rows: BoardRow[]; quote?: Rate; invoices: number; /** Paid invoices per network. */ paid: { mainnet: number; testnet: number }; at: string };
 
 let cached: { at: number; body: BoardData } | undefined;
 
@@ -15,7 +15,7 @@ export async function getBoard(): Promise<BoardData> {
   const rows: BoardRow[] = [];
   const quote = await getRate(25).catch(() => undefined);
   let invoices = 0;
-  let paid = 0;
+  const paid = { mainnet: 0, testnet: 0 };
   for (const c of [CHAINS[56], CHAINS[97]]) {
     if (!isDeployed(c)) continue;
     const n = await publicClient(c).readContract({ address: c.book, abi: invoiceBookAbi, functionName: "count" }).catch(() => 0n);
@@ -24,7 +24,7 @@ export async function getBoard(): Promise<BoardData> {
     for (let i = n - 1n; i >= 0n; i--) {
       const inv = await readInvoice(c, c.book, i).catch(() => undefined);
       if (!inv) continue;
-      if (inv.paid) paid++;
+      if (inv.paid) paid[c.live ? "mainnet" : "testnet"]++;
       if (rows.length >= 5) continue;
       rows.push({
         kind: "invoice",

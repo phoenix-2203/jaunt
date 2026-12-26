@@ -43,7 +43,7 @@ export default async function Home() {
               Live quote · NEAR Intents 1Click{board?.quote?.at ? ` · ${new Date(board.quote.at).toISOString().slice(11, 16)} UTC` : ""}
             </p>
             <p>
-              Pays BNB Chain invoices from shielded ZEC · {board?.paid ?? 0} paid on testnet
+              Pays BNB Chain invoices from shielded ZEC · {board?.paid.mainnet ?? 1} paid on mainnet, {board?.paid.testnet ?? 0} on testnet
             </p>
           </div>
           <div className="hero-copy">
@@ -262,7 +262,7 @@ export default async function Home() {
             items={[
               { value: String(TESTS.solidity), unit: "Solidity tests", note: `${TESTS.invariants} invariants, ${TESTS.fuzzRuns} random runs each` },
               { value: "0", unit: "admin keys", note: "no owner, pause or upgrade" },
-              { value: String(board?.paid ?? 3), unit: "invoices paid on testnet", note: "read live from the contract" },
+              { value: String(board?.paid.testnet ?? 3), unit: "invoices paid on testnet", note: "read live from the contract" },
               { value: TESTS.axeChecks.toLocaleString("en-US"), unit: "accessibility checks", note: "light and dark, every page" },
             ]}
           />
@@ -371,7 +371,7 @@ export default async function Home() {
             </details>
             <details>
               <summary>Is it on mainnet?</summary>
-              <p>The contracts are live on BNB Smart Chain and on BNB testnet, with their source verified on Sourcify. A first real payment from shielded ZEC is next; its hashes will be on the proof page. Jaunt isn't audited, so use small amounts.</p>
+              <p>The contracts are live on BNB Smart Chain and on BNB testnet, with their source verified on Sourcify. On Dec 26, 2026, shielded ZEC from Noir Wallet paid a real 2 USDT invoice; every transaction is on the proof page. Jaunt isn't audited, so use small amounts.</p>
             </details>
             <details>
               <summary>Has it been audited?</summary>

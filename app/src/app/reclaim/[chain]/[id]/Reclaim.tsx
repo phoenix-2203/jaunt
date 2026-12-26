@@ -221,7 +221,7 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
           {swap.zcashTx && (
             <>
               {" "}
-              <a href={`https://mainnet.zcashexplorer.app/transactions/${swap.zcashTx}`} target="_blank" rel="noreferrer" className="mono">{short(swap.zcashTx, 10)}</a>
+              <a href={`https://blockchair.com/zcash/transaction/${swap.zcashTx}`} target="_blank" rel="noreferrer" className="mono">{short(swap.zcashTx, 10)}</a>
             </>
           )}
         </p>

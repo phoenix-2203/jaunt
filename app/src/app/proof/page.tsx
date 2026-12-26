@@ -6,7 +6,7 @@ import { short } from "@/lib/format";
 export const metadata: Metadata = { title: "Proof" };
 
 const REPO = "https://github.com/phoenix-2203/JAUNT";
-const ZCASH_TX = "https://mainnet.zcashexplorer.app/transactions/";
+const ZCASH_TX = "https://blockchair.com/zcash/transaction/";
 
 export default function ProofPage() {
   const chains = [CHAINS[56], CHAINS[97]];
