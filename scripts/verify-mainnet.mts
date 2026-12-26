@@ -9,10 +9,10 @@
 //   5. BNB Chain: the invoice reads as paid, and its receipt commitment matches the Paid event.
 // Each rescue is a duplicate payment taken back: it landed after the invoice was settled, the payer's signed
 // reclaim sent it to NEAR Intents, and it came back as shielded ZEC.
-// Env (optional): RPC_URL (default a public BSC node), EVIDENCE (default proof/mainnet.json),
+// Env (optional): RPC_URL (default public BSC nodes that keep old receipts), EVIDENCE (default proof/mainnet.json),
 // ONE_CLICK_URL, CHAIN_ID (56; a fork may use another RPC with the same id).
 import { readFileSync } from "node:fs";
-import { createPublicClient, decodeEventLog, formatUnits, getAddress, http, parseAbiItem, type Address, type Hex } from "viem";
+import { createPublicClient, decodeEventLog, fallback, formatUnits, getAddress, http, parseAbiItem, type Address, type Hex } from "viem";
 import { bsc } from "viem/chains";
 import { invoiceBookAbi, jauntFactoryViewAbi, OneClickClient, ONE_CLICK_ASSETS, ONE_CLICK_URL, type OneClickStatusResponse } from "@jaunt/sdk";
 
@@ -46,7 +46,11 @@ type Evidence = { chainId: number; factory: Address; book: Address; token: Addre
 
 const evidencePath = process.env.EVIDENCE ?? new URL("../proof/mainnet.json", import.meta.url).pathname;
 const ev = JSON.parse(readFileSync(evidencePath, "utf8")) as Evidence;
-const pc = createPublicClient({ chain: bsc, transport: http(process.env.RPC_URL ?? "https://bsc-rpc.publicnode.com") });
+// Some public nodes drop receipts after a few hours, so the defaults are ones that keep them, tried in order.
+const rpcs = process.env.RPC_URL
+  ? [process.env.RPC_URL]
+  : ["https://bsc-dataseed.bnbchain.org", "https://bsc-dataseed1.defibit.io", "https://1rpc.io/bnb"];
+const pc = createPublicClient({ chain: bsc, transport: fallback(rpcs.map((u) => http(u))) });
 const oneClick = new OneClickClient({ baseUrl: process.env.ONE_CLICK_URL ?? ONE_CLICK_URL });
 const transfer = parseAbiItem("event Transfer(address indexed from, address indexed to, uint256 value)");
 
