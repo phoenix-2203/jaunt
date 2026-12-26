@@ -31,7 +31,7 @@ export function CreateInvoice() {
   useEffect(() => setWalletFound(hasWallet()), []);
 
   // NEAR Intents won't deliver less than about 1.05 USDT, or swap back less than about 1.08.
-  const min = c.live ? 2 : 1;
+  const min = c.live ? 1.5 : 1;
   const amountOk = /^\d+(\.\d{1,2})?$/.test(amount) && Number(amount) >= min && Number(amount) <= 100_000;
   const payeeAddr = (payee.trim() || account) as Address | undefined;
 
