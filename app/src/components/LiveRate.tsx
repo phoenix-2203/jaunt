@@ -7,7 +7,7 @@ type Quote = { zecIn: string; usdtOut: string; at?: string };
 
 const perZec = (q?: Quote) => (q ? (Number(q.usdtOut) / Number(q.zecIn)).toFixed(2) : undefined);
 
-/** The live rate under the headline: what 1 ZEC pays in USDT on BNB Chain through NEAR Intents, refreshed every minute. */
+/** The live rate in the strip above the headline: what 1 ZEC pays in USDT on BNB Chain through NEAR Intents, refreshed every minute. */
 export function LiveRate({ initial }: { initial?: Quote }) {
   const [quote, setQuote] = useState(initial);
   // Digits roll up from zero on first paint; under reduced motion they simply show the value.
@@ -28,11 +28,12 @@ export function LiveRate({ initial }: { initial?: Quote }) {
   const value = perZec(quote);
   if (!value || !shown) return null;
   return (
-    <div className="rate">
+    <span className="rate">
+      1 ZEC pays{" "}
       <span className="rate-num">
         <RollingNumber value={shown} label={`${value} USDT`} />
-      </span>
-      <span className="rate-unit">1 ZEC pays, in USDT on BNB Chain</span>
-    </div>
+      </span>{" "}
+      USDT · live
+    </span>
   );
 }

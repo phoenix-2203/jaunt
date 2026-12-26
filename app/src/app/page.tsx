@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import { Bento } from "@/components/Bento";
 import { Stats } from "@/components/Stats";
 import { LiveRate } from "@/components/LiveRate";
-import { FrostInvoices } from "@/components/FrostInvoices";
+import { FrostRescue } from "@/components/FrostRescue";
 import { Arrow } from "@/components/Arrow";
 import { Reveal } from "@/components/Reveal";
 import { getBoard } from "@/lib/board";
 import { CHAINS } from "@/lib/chains";
-import { RUNS, TESTS } from "@/data/proof";
+import { MEASURED, RUNS, TESTS } from "@/data/proof";
 import { short } from "@/lib/format";
 
 export const metadata: Metadata = { title: { absolute: "Jaunt · Pay BNB Chain invoices from shielded ZEC" } };
@@ -34,28 +34,27 @@ export default async function Home() {
   return (
     <main className="landing">
       <Reveal />
-      {/* ── Hero: the live board is the product ── */}
+      {/* ── Hero: what it does, then a real payment that went wrong and came back ── */}
       <section className="hero">
         <div className="frame hero-frame">
           <div className="hero-strip">
             <p>
               <span className="pulse" aria-hidden />
-              Live quote · NEAR Intents 1Click{board?.quote?.at ? ` · ${new Date(board.quote.at).toISOString().slice(11, 16)} UTC` : ""}
+              <LiveRate initial={board?.quote} />
             </p>
             <p>
-              Pays BNB Chain invoices from shielded ZEC · {board?.paid.mainnet ?? 1} paid on mainnet, {board?.paid.testnet ?? 0} on testnet
+              Invoices paid · {board?.paid.mainnet ?? MEASURED.payments} mainnet, {board?.paid.testnet ?? 0} testnet
             </p>
           </div>
           <div className="hero-copy">
             <h1 className="display">
-              Pay in the <b>clear.</b>
+              Pay a USDT invoice
               <br />
-              Stay in the frost.
+              from <b>private ZEC.</b>
             </h1>
-            <p className="lead">Shielded ZEC in, exact USDT out to one BNB Chain invoice. Your wallet stays behind the glass.</p>
-            <LiveRate initial={board?.quote} />
+            <p className="lead">Paid twice? Take it back. Need proof? You have it.</p>
           </div>
-          <FrostInvoices rows={board?.rows ?? []} />
+          <FrostRescue />
           <div className="hero-foot">
             <div className="pair">
               <a className="btn primary big" href="/app">
@@ -66,8 +65,8 @@ export default async function Home() {
               </a>
             </div>
             <div className="hf-stat">
-              <b>~{board?.quote ? Math.round(board.quote.seconds / 60) : 8} min</b>
-              <span>ZEC to exact USDT</span>
+              <b>&lt;{Math.ceil(MEASURED.slowestSeconds / 60)} min</b>
+              <span>ZEC sent to paid, measured</span>
             </div>
             <div className="hf-stat">
               <b>0</b>
@@ -102,9 +101,9 @@ export default async function Home() {
                 </dd>
               </div>
               <div>
-                <dt>~8 min</dt>
+                <dt>1–4 min</dt>
                 <dd>
-                  <span className="unit">ZEC to exact USDT on BNB Chain</span>through NEAR Intents, from today's live quote.
+                  <span className="unit">from ZEC sent to invoice paid</span>in all {MEASURED.payments} of our real payments. NEAR Intents quotes up to 8.
                   <Fn n={2} />
                 </dd>
               </div>
@@ -410,11 +409,12 @@ export default async function Home() {
               .
             </li>
             <li id="fn-2">
-              Time estimate in the live{" "}
+              {MEASURED.fastestSeconds} to {MEASURED.slowestSeconds} seconds between the Zcash transaction and the invoice being paid, for the mainnet payments of Dec 26, 2026 listed on the{" "}
+              <a href="/proof">proof page</a>. The live{" "}
               <a href="https://docs.near-intents.org/near-intents/integration/distribution-channels/1click-api" target="_blank" rel="noreferrer">
                 NEAR Intents 1Click
               </a>{" "}
-              quote for 25.02 USDT, refreshed every minute on this page.
+              quote estimates about 8 minutes.
             </li>
             <li id="fn-3">
               317,427 gas to deploy a Jaunt address and pay an invoice, measured on a BNB Smart Chain mainnet fork; at 0.05 gwei and $452 per BNB (Dec 19, 2026). Creating an

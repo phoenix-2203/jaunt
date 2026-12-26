@@ -76,7 +76,7 @@ function QuoteMock({ zec }: { zec: string }) {
           <div className="mock-sub">+ 0.02 tip, at most</div>
         </div>
       </div>
-      <div className="mock-foot">NEAR Intents · exact output · ~8 min</div>
+      <div className="mock-foot">NEAR Intents · exact output</div>
     </div>
   );
 }
@@ -153,7 +153,7 @@ const CARDS: Card[] = [
     mock: ({ zec }) => <QuoteMock zec={zec} />,
     sheet: {
       points: ["Live exact-output quote from the 1Click API", "Pay with Noir in one click, or by ZIP-321 QR", "A failed swap refunds your ZEC to a one-time shielded address", "Quotes whose fees could land short are refused"],
-      stat: ["~8 min", "from ZEC to USDT on BNB Chain"],
+      stat: ["1–4 min", "from ZEC sent to invoice paid, in four real payments"],
       primary: ["Get a live quote", "/app"],
       secondary: ["1Click API", "https://docs.near-intents.org/near-intents/integration/distribution-channels/1click-api"],
     },

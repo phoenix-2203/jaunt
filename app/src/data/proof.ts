@@ -77,13 +77,16 @@ export const RUNS: ProofRun[] = [
   },
 ];
 
+/** From the Zcash transaction to the invoice being paid, for the four mainnet payments: 153, 83, 136 and 204 seconds. */
+export const MEASURED = { payments: 4, fastestSeconds: 83, slowestSeconds: 204 };
+
 export const TESTS = {
   solidity: 48,
   invariants: 5,
   node: 19,
   sdk: 16,
   fuzzRuns: 512,
-  axeChecks: 2176,
+  axeChecks: 2350,
   command: "npm test --workspace contracts && npm test --workspace sdk",
   e2e: "./scripts/e2e-local.sh",
   rehearsal: "./scripts/e2e-rehearsal.sh",

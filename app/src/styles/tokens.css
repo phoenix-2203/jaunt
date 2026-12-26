@@ -156,7 +156,6 @@
   --t-h3: 20px; --t-h3-lh: 1.25; --t-h3-tr: -0.01em;
   --t-h2: clamp(28px, 2.2vw + 18px, 44px); --t-h2-lh: 1.1; --t-h2-tr: -0.022em;
   --t-display: clamp(44px, 5vw + 18px, 88px); --t-display-lh: 0.98; --t-display-tr: -0.045em;
-  --t-rate: clamp(56px, 6vw + 20px, 104px);
   --t-stat: clamp(40px, 3vw + 24px, 64px);
   --w-light: 300; --w-regular: 400; --w-medium: 500; --w-semibold: 600; --w-bold: 680; --w-display: 300;
   --measure-display: 32ch; --measure-body: 62ch;
