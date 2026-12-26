@@ -180,13 +180,13 @@ To deploy and run it yourself on BNB testnet or mainnet, follow [docs/DEPLOY.md]
 | BNB testnet contracts | **Live** (Dec 20, 2026): [JauntFactory](https://testnet.bscscan.com/address/0x29Fb927cb37689d3A28765fD656F152c96a5AFa0), [InvoiceBook](https://testnet.bscscan.com/address/0x1983b2FC083B3991E6AdF269adbC8b3C7CEd5CBF), [TestUSD](https://testnet.bscscan.com/address/0x885bdD9950805CB24e858319c6adAC0b6d07cb9f). Source verified on Sourcify, exact match ([factory](https://sourcify.dev/server/repo-ui/97/0x29Fb927cb37689d3A28765fD656F152c96a5AFa0), [book](https://sourcify.dev/server/repo-ui/97/0x1983b2FC083B3991E6AdF269adbC8b3C7CEd5CBF), [token](https://sourcify.dev/server/repo-ui/97/0x885bdD9950805CB24e858319c6adAC0b6d07cb9f)). Preflight passes: the factory's code matches this repo's production build |
 | Testnet end-to-end run | **Done**: invoice [created](https://testnet.bscscan.com/tx/0xce77881c59f7036367a9a789a3d4559c9607c14f4da5cbf9c44575c69ae5da2b), Jaunt address [funded](https://testnet.bscscan.com/tx/0x0fc79c2993a677107f5a443219d7608da3cb1ab930bb832711e738b4ca2e5eef) (simulator in place of NEAR Intents), invoice [paid by the executor](https://testnet.bscscan.com/tx/0x0181d233003b4f05f049c9435945d61a536ffef70c4012b4b9a1afa5f175f9f4), receipt proven on chain, a second payer [reclaimed through the relay](https://testnet.bscscan.com/tx/0x9dac5baefd946f965af0c9e4389a8cb3bdcf012e6ca032712f675750f22db9f8). Rerun: `scripts/testnet-smoke.mts` |
 | Hosted testnet demo | **Live**: [jauntpay.vercel.app](https://jauntpay.vercel.app), with the executor on its own server. Walked end to end in a browser on Dec 20, 2026: [swap simulated](https://testnet.bscscan.com/tx/0xe9fa76817655f57684a2fbfa49a010135e8c93dd9cdc432fde3eb4cb04665e81), invoice #2 paid by the executor, receipt proof valid, tampered proof rejected |
-| BNB Smart Chain mainnet deployment | Pending, after testnet |
+| BNB Smart Chain mainnet contracts | **Live** (Dec 26, 2026): [JauntFactory](https://bscscan.com/address/0x8914a780af469CbA642584FA70641474C4e24526), [InvoiceBook](https://bscscan.com/address/0xd5b568f29b84069B6A7AAEAD12b95db4D2340A65). Same code as testnet. Source verified on Sourcify, exact match ([factory](https://sourcify.dev/server/repo-ui/56/0x8914a780af469CbA642584FA70641474C4e24526), [invoice book](https://sourcify.dev/server/repo-ui/56/0xd5b568f29b84069B6A7AAEAD12b95db4D2340A65)) |
 | First real payment from shielded ZEC | Pending; its hashes will be listed here and on the proof page |
 | Landing page and brand | **Live**: departure-board design; logo kit in [docs/brand](docs/brand) |
 
 ## Roadmap (plan)
 
-- Mainnet deployment and a first real payment from Noir, with every hash published.
+- A first real payment from Noir on mainnet, with every hash published.
 - Merchant notifications when an invoice is paid.
 - 1Click's confidential mode, once Jaunt has a partner key.
 - Invoices in more BNB Chain stablecoins.
