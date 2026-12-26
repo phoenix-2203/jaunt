@@ -432,6 +432,9 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
                   <p className="muted small">Noir sends exactly the quoted ZEC from your shielded balance after you approve it. If the swap fails, the ZEC goes to a one-time Zcash address made from your pay code, so your own address is never published.</p>
                 </div>
               )}
+              {noirFound && quote && !noirTx && (
+                <p className="notice warn small">Pay once. If you already sent the ZEC to the address below yourself, don't press Pay with Noir as well: just wait for the tracker.</p>
+              )}
               {noirTx && (
                 <p className="notice">
                   Sent from Noir. Zcash transaction <span className="mono">{short(noirTx, 10)}</span>. The tracker below updates as it lands.
