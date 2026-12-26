@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { createPublicClient, formatEther, http, isAddress, type Address } from "viem";
 import { bsc, bscTestnet } from "viem/chains";
-import { invoiceBookAbi, jauntFactoryViewAbi, ONE_CLICK_URL } from "@jaunt/sdk";
+import { FALLBACK_DELAY_SECONDS, invoiceBookAbi, jauntFactoryViewAbi, ONE_CLICK_URL } from "@jaunt/sdk";
 
 const env = (k: string, required = true) => {
   const v = process.env[k] ?? "";
@@ -49,12 +49,13 @@ const count = await pc.readContract({ address: book, abi: invoiceBookAbi, functi
 ok(true, "invoice book readable", `${count} invoices`);
 
 if (process.env.EXECUTOR_URL) {
-  const h = (await fetch(`${process.env.EXECUTOR_URL}/health`).then((r) => r.json()).catch(() => null)) as { chainId?: number; factory?: string; invoiceBook?: string; executor?: Address } | null;
+  const h = (await fetch(`${process.env.EXECUTOR_URL}/health`).then((r) => r.json()).catch(() => null)) as { chainId?: number; factory?: string; invoiceBook?: string; executor?: Address; fallbackDelaySeconds?: number } | null;
   ok(Boolean(h), "executor answers /health");
   if (h) {
     ok(h.chainId === chainId, "executor on the same chain", String(h.chainId));
     ok(String(h.factory).toLowerCase() === factory.toLowerCase(), "executor uses this factory", String(h.factory));
     ok(String(h.invoiceBook).toLowerCase() === book.toLowerCase(), "executor only runs this invoice book", String(h.invoiceBook));
+    ok(h.fallbackDelaySeconds === Number(FALLBACK_DELAY_SECONDS), "executor uses the 90-day fallback", String(h.fallbackDelaySeconds));
     const bal = await pc.getBalance({ address: h.executor! });
     ok(bal >= 1_000_000_000_000_000n, "executor has gas (at least 0.001 BNB)", `${formatEther(bal)} at ${h.executor}`);
   }
