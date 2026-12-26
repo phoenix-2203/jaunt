@@ -17,12 +17,14 @@ The script runs the tests named below (listed in `scripts/claims.json`) and fail
 | C1 | Money sent to a Jaunt address can only do the one action the payer committed to. Whoever runs it gets at most the capped tip. | `test_executeMakesOnlyCommittedCall`, `test_vaultOnlyObeysFactory`, `test_frontRunnerOnlyGetsTip`, `test_surplusGoesToCallerUpToMaxTip`, `test_spendMismatchReverts`, `test_reentrancyBlocked` |
 | C2 | Until it runs, the payer can redirect the money with their pay code alone. The signature can't be replayed or moved to another address. | `test_reclaimRedirectsFunds`, `test_reclaimWrongSigReverts`, `test_reclaimSigNotReplayable`, `test_reclaimSigBoundToVault`, `test_reclaimBlocksLaterExecute`, `test_reclaimWithExpiredNextReverts` |
 | C3 | A payer with no BNB can reclaim: the relay submits it and keeps only the reclaim's own capped tip. | executor test "relays a payer's signed reclaim and keeps only the capped tip"; browser walk |
-| C4 | After the due date, money that never ran goes to the merchant instead of sitting stuck, and the executor sweeps it. | `test_fallbackBeforeExpiryReverts`, `test_fallbackAfter90Days`, executor test "stops retrying … and sweeps after expiry" |
+| C4 | Money that couldn't pay (a late swap, or a duplicate) belongs to the payer alone until 90 days after the invoice's due date. A late payment never executes. After day 90, anyone can send the money to the merchant, and the executor does. | `contracts/test/fallbackDelay.test.ts` (day 1, day 89, the last second of day 90, then after it), `test_fallbackBeforeExpiryReverts`, `test_fallbackAfter90Days`, executor test "stops retrying … and sweeps 90 days after the due date" |
 | C5 | No owner, admin, pause or upgrade path, and Jaunt's contracts never hold anyone's money. | `test_noOwner`, `invariant_noPooledFunds` |
 | C6 | Across random sequences of payments, reclaims and sweeps (512 runs per invariant), money is never created or lost, no invoice is paid twice, and no approval is left behind. | `invariant_conservation`, `invariant_invoicesPaidOnce`, `invariant_merchantNeverOverpaidFromNothing`, `invariant_noLingeringApprovals` |
 | C7 | On chain, a paid invoice shows only a receipt commitment. The payer can later prove they paid by signing with their pay code, and nobody else can. | `test_receiptCommitmentStored`, `test_verifyReceiptAcceptsHolder`, `test_verifyReceiptRejectsOthers`, `test_verifyReceiptFalseWhenUnpaid`, parity test "a pay code's two derived keys pay, prove and decode end to end" |
 | C8 | The SDK predicts the same addresses, hashes and signatures as the contracts. | parity tests in `contracts/test/sdkParity.test.ts` |
 | C11 | Money returned by a failed swap back to ZEC sits at an address only the payer's pay code can move. | parity test "a hold vault obeys only the payer's reclaim: nobody can execute or sweep it" |
+| C12 | Payments nobody funded stop counting against the executor's limit once the invoice is past due. | "unfunded payments leave the queue at the due date" |
+| C13 | Pay codes made on testnet before the 90-day rule (`jaunt1-…`) still lead to the same address. New codes (`jaunt2-…`) use the 90-day rule. | "pay codes from before the 90-day rule keep their address", "the old rule is accepted only where it's allowed" |
 | C9 | The executor only runs exact payments of unpaid invoices, sends one transaction at a time, and caps how many payments wait. | `contracts/test/executorPolicy.test.ts`, `contracts/test/executorRace.test.ts` |
 | C10 | It works with the real BSC-USD token on a fork of BNB Smart Chain. | `test_fork_payInvoiceWithRealBscUsd`, `test_fork_plainTransferWithReference` (needs `BSC_RPC_URL`) |
 
@@ -53,7 +55,7 @@ The script runs the tests named below (listed in `scripts/claims.json`) and fail
 | "First" anything | Intent and deposit addresses exist (Daimo Pay, Relay, Eco). What's new here is the shielded ZEC entry with a pay code; say that and nothing broader. |
 | "Audited" | It isn't. Tests, fuzzing and Slither are not an audit. |
 | "The only one that …" | Other entries have invoices, refunds or receipts. Describe the combination: locked to one invoice, a duplicate can be taken back, a receipt that shows no wallet. |
-| "Your money always comes back" | After the due date, unspent money can go to the merchant (C4). A failed swap depends on NEAR Intents' refund. |
+| "Your money always comes back" | From 90 days after the due date, money the payer hasn't taken back can go to the merchant (C4). A failed swap depends on NEAR Intents' refund. |
 | "Free" reclaims | The relay keeps 0.02 USDT, and going back to ZEC costs about $0.26 more plus the spread. |
 
 ## Not yet proven (needs mainnet)

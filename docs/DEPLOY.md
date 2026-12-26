@@ -32,7 +32,7 @@ The executor watches funded Jaunt addresses and pays their invoices. It needs it
 | `INVOICE_BOOK` | `Jaunt#InvoiceBook` from step 1 |
 | `EXECUTOR_PRIVATE_KEY` | the executor wallet's key |
 
-The blueprint uses a 1 GB disk (paid plan) so waiting payments survive restarts. On a free plan, remove the `disk` block: payments still go through, because the pay page re-registers every time a payer opens it, but a restart forgets payments nobody reopens until their due date.
+The blueprint uses a 1 GB disk (paid plan) so waiting payments survive restarts. On a free plan, remove the `disk` block: payments still go through, because the pay page re-registers every time a payer opens it, but a restart forgets payments nobody reopens.
 
 **Any Docker host:**
 
@@ -43,7 +43,7 @@ docker run -d -p 8787:8787 -v jaunt-data:/data \
   -e FACTORY_ADDRESS=0x… -e INVOICE_BOOK=0x… -e EXECUTOR_PRIVATE_KEY=0x… jaunt-executor
 ```
 
-Check it: `curl https://<executor>/health` returns its chain, factory, invoice book and address.
+Check it: `curl https://<executor>/health` returns its chain, factory, invoice book, address and `fallbackDelaySeconds` (7776000). On testnet the app makes new-style pay codes only once the executor reports that value, so update the executor whenever you like: nothing breaks in between.
 
 ## 3. App (Vercel)
 

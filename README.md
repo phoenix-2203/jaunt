@@ -12,7 +12,7 @@ A merchant creates an invoice on BNB Chain and sends a link. The payer opens it,
 | Chain | BNB Smart Chain (56); BNB testnet (97) for the labelled simulator |
 | Swap | NEAR Intents 1Click, exact-output ZEC → BSC-USD |
 | Wallets | Noir Wallet (one click, `@noir-wallet/sdk`), any ZIP-321 Zcash wallet by QR |
-| Tests | 48 Solidity (5 fuzzed invariants), 14 integration tests on a local chain, 15 SDK and executor, browser walk with accessibility checks, all in CI |
+| Tests | 48 Solidity (5 fuzzed invariants), 19 integration tests on a local chain, 18 SDK and executor, browser walk with accessibility checks, all in CI |
 | Every claim | [CLAIMS.md](CLAIMS.md), checked by `./scripts/verify-claims.sh` |
 | Licence | MIT |
 
@@ -55,7 +55,7 @@ sequenceDiagram
   P->>B: later: prove the receipt by signing a check phrase
 ```
 
-If the swap fails, NEAR Intents refunds the ZEC to a one-time shielded address made from the pay code. If the USDT lands but can't pay (someone else paid the invoice first, say), the pay code takes it back, as ZEC through NEAR Intents or as USDT at any BNB Chain address. A relay submits it, so the payer needs no BNB; it keeps 0.02 USDT. This works until the due date. After that, anyone can send the money on to the merchant as credit.
+If the swap fails, NEAR Intents refunds the ZEC to a one-time shielded address made from the pay code. If the USDT lands but can't pay (someone else paid the invoice first, say), the pay code takes it back, as ZEC through NEAR Intents or as USDT at any BNB Chain address. A relay submits it, so the payer needs no BNB; it keeps 0.02 USDT. Only the payer can move it until 90 days after the invoice's due date. After that, anyone can send it on to the merchant as credit, so a lost pay code doesn't freeze the money forever.
 
 ## Screens
 
@@ -120,7 +120,7 @@ Deposit and intent addresses are an existing pattern (Daimo Pay, Relay, Eco). Wh
 | Check | Result | How to rerun |
 |---|---|---|
 | Contract tests | 48 pass, incl. 5 invariants over 512 random sequences each | `npm test --workspace contracts` |
-| Integration tests on a local chain | 14 pass (SDK parity, executor, race, policy) | same |
+| Integration tests on a local chain | 19 pass (SDK parity, executor, race, policy, the 90-day fallback) | same |
 | SDK and executor unit tests | 9 + 2 pass | `npm test --workspace sdk`, `--workspace executor` |
 | Real BSC-USD on a mainnet fork | 2 pass; paying an invoice through a new Jaunt address costs 317,427 gas | `BSC_RPC_URL=… npm run test:fork --workspace contracts` |
 | Browser walk | create, pay, execute, receipt, forged proof rejected, reclaim, wallet invoice | `./scripts/e2e-local.sh` |
@@ -136,7 +136,7 @@ These are automated tests and an AI-assisted security review, not an audit.
 
 **Nobody can:** move a payer's money to anywhere except the committed action or the payer's signed reclaim; change, pause or upgrade the contracts; take more than the capped tip.
 
-**The executor can:** run committed payments (or not run them; anyone else can), relay reclaims the payer signed, and sweep expired payments to the merchant. It only accepts exact payments of unpaid invoices.
+**The executor can:** run committed payments (or not run them; anyone else can), relay reclaims the payer signed, and, 90 days after the due date, sweep stuck payments to the merchant. It only accepts exact payments of unpaid invoices.
 
 **Known limits:**
 - The swap's timing and amount are public and can be matched (see above).
@@ -144,7 +144,7 @@ These are automated tests and an AI-assisted security review, not an audit.
 - A refund to the one-time Zcash address is recovered by restoring its 24 words in a Zcash wallet. The address is checked against the library Zcash wallets use (`zcash_keys`); a real refund hasn't been restored yet.
 - 1Click's confidential mode would also hide the swap itself. It needs a partner key Jaunt doesn't have.
 - Merchant identity isn't verified. The pay page shows the payee address and tells payers to confirm it with whoever sent the link.
-- Credit swept to a merchant after the due date has no on-chain receipt check; the payer signs with the receipt key and the merchant checks the `FallbackCredit` event.
+- Credit swept to a merchant 90 days after the due date has no on-chain receipt check; the payer signs with the receipt key and the merchant checks the `FallbackCredit` event.
 - A pay code kept in the browser can be read by anyone with that device. Keeping it there is optional.
 
 ## Architecture
@@ -152,7 +152,7 @@ These are automated tests and an AI-assisted security review, not an audit.
 ```
 contracts/   JauntFactory (CREATE2 addresses, execute, reclaim, fallback), JauntVault, InvoiceBook, TestUSD (testnet only)
 sdk/         action hashing, address prediction, pay codes, 1Click client, ZIP-321, ABIs
-executor/    watches Jaunt addresses, executes funded payments, relays reclaims, sweeps expired ones
+executor/    watches Jaunt addresses, executes funded payments, relays reclaims, sweeps stuck ones after 90 days
 app/         Next.js: create invoice, pay page, receipt and proof, reclaim, proof page, testnet simulator
 scripts/     browser walk, mainnet rehearsal, API fuzz, claim verifier, preflight
 ```
