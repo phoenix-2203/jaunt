@@ -120,7 +120,7 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
             <span>Your BNB Chain address</span>
             <input value={to} onChange={(e) => setTo(e.target.value.trim())} placeholder="0x…" spellCheck={false} />
             <small>
-              You'll receive {fmtAmount(balance > RELAY_TIP ? balance - RELAY_TIP : 0n, c.tokenDecimals)} {c.tokenSymbol}. Swapping back to ZEC isn't offered today: NEAR Intents isn't quoting swaps that start on BNB Chain.
+              You'll receive {fmtAmount(balance > RELAY_TIP ? balance - RELAY_TIP : 0n, c.tokenDecimals)} {c.tokenSymbol}.
             </small>
           </label>
           <button className="btn primary" disabled={busy || !canRelay} onClick={reclaim}>

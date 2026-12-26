@@ -457,7 +457,7 @@ export function PayFlow({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
                     : "Checking…"
               }
             />
-            <Step done={Boolean(track.paid)} active={Boolean(track.closed)} label="Invoice paid on chain" detail={track.paid ? "The merchant has been paid. Your wallet isn't linked to it." : registered === "yes" ? "An executor is watching this address" : "Anyone can execute once funded"} />
+            <Step done={Boolean(track.paid)} active={Boolean(track.closed)} label="Invoice paid on chain" detail={track.paid ? "The merchant has been paid." : registered === "yes" ? "An executor is watching this address" : "Anyone can execute once funded"} />
           </ol>
           {track.paid && (
             <a className="btn primary" href={`/receipt/${c.key}/${invoiceId}`}>
