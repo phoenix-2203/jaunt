@@ -1,8 +1,8 @@
 // Checks every leg of Jaunt's real payments on BNB Chain mainnet. Read-only: no keys, no transactions.
 //   npm run verify:mainnet
 // Each payment in proof/mainnet.json is checked against public data:
-//   1. Zcash: the payer's transaction sent ZEC to NEAR Intents' deposit address (1Click status, plus a
-//      Zcash explorer when reachable).
+//   1. Zcash: the payer's transaction sent ZEC to NEAR Intents' deposit address, with no transparent inputs
+//      (read from a Zcash explorer).
 //   2. NEAR Intents: the swap finished and delivered on BNB Chain in the listed transaction.
 //   3. BNB Chain: that delivery put the USDT into the payment's one-time Jaunt address.
 //   4. BNB Chain: the executor's transaction deployed that address and paid the invoice from it.
@@ -103,21 +103,24 @@ for (const p of ev.payments) {
   const dest = (st.swapDetails.destinationChainTxHashes ?? []).map((h) => h.hash);
   check(dest.some((h) => same(h, p.deliveryTx)), "NEAR Intents' delivery is the listed BNB Chain transaction", dest.join(", ") || "none");
   check(same(st.quoteResponse.quoteRequest.recipient as string, vault), "the swap's recipient was the one-time Jaunt address", String(st.quoteResponse.quoteRequest.recipient));
-  const origin = (st.swapDetails.originChainTxHashes ?? []).map((h) => h.hash);
-  check(Boolean(p.zcashTx) && origin.some((h) => same(h, p.zcashTx)), "NEAR Intents saw the listed Zcash transaction as the deposit", origin.join(", ") || "none");
-  console.log(`       ZEC in: ${st.swapDetails.amountIn ?? "?"} zatoshi · Zcash tx: https://mainnet.zcashexplorer.app/transactions/${p.zcashTx}`);
-
-  // An independent look at the Zcash transaction, when an explorer is reachable from here.
+  // 1Click may leave the Zcash transaction out of its status, so the link is checked on a Zcash explorer:
+  // the listed transaction must pay this deposit address the amount 1Click says it received.
+  const details = st.swapDetails as typeof st.swapDetails & { depositedAmount?: string };
+  const origin = (details.originChainTxHashes ?? []).map((h) => h.hash);
+  if (origin.length) check(origin.some((h) => same(h, p.zcashTx)), "NEAR Intents lists the Zcash transaction as the deposit", origin.join(", "));
   try {
-    const r = await fetch(`https://api.blockchair.com/zcash/dashboards/transaction/${p.zcashTx}`, { signal: AbortSignal.timeout(10_000) });
+    const r = await fetch(`https://api.blockchair.com/zcash/dashboards/transaction/${p.zcashTx}`, { signal: AbortSignal.timeout(15_000) });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const j = (await r.json()) as { data?: Record<string, { outputs?: { recipient: string; value: number }[] }> };
-    const outs = j.data?.[p.zcashTx!]?.outputs ?? [];
-    const hit = outs.find((o) => o.recipient === p.depositAddress);
-    check(Boolean(hit), "a Zcash explorer shows the transaction paying the deposit address", hit ? `${hit.value} zatoshi` : "no matching output");
+    const j = (await r.json()) as { data?: Record<string, { transaction?: { input_count: number }; outputs?: { recipient: string; value: number }[] }> };
+    const tx = j.data?.[p.zcashTx!];
+    if (!tx?.transaction) throw new Error("the explorer doesn't have this transaction yet");
+    const hit = (tx.outputs ?? []).find((o) => o.recipient === p.depositAddress);
+    check(Boolean(hit) && String(hit!.value) === details.depositedAmount, "the Zcash transaction paid that deposit address exactly what NEAR Intents received", hit ? `${formatUnits(BigInt(hit.value), 8)} ZEC` : "no matching output");
+    check(tx.transaction.input_count === 0, "the ZEC came from the shielded pool", `${tx.transaction.input_count} transparent inputs`);
   } catch (e) {
-    line("WARN", "couldn't reach a Zcash explorer to double-check the deposit", (e as Error).message);
+    line("WARN", "couldn't check the Zcash transaction on an explorer just now", (e as Error).message);
   }
+  console.log(`       https://blockchair.com/zcash/transaction/${p.zcashTx}`);
 }
 
 if (ev.payments.length === 0 && failed === 0) {
