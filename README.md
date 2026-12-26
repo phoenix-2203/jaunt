@@ -18,7 +18,7 @@ A merchant creates an invoice on BNB Chain and sends a link. The payer opens it,
 
 Jump to: [why](#the-problem) · [one payment's life](#one-payments-life) · [what's private](#whats-private-and-what-isnt) · [track requirements](#track-requirements) · [how it uses ZEC, NEAR and BNB](#how-it-uses-zcash-near-intents-noir-and-bnb-chain) · [verified](#what-has-been-verified) · [trust and limits](#trust-model-and-limits) · [run it](#run-it) · [status](#status)
 
-<a href="https://jauntpay.vercel.app"><img src="docs/img/landing.png" alt="Jaunt's landing page: 'Pay in the clear. Stay in the frost.' above the live NEAR Intents rate for 1 ZEC in USDT and three paid testnet invoices in front of frosted glass" width="760"></a>
+<a href="https://jauntpay.vercel.app"><img src="docs/img/landing.png" alt="Jaunt's landing page: 'Pay a USDT invoice from private ZEC' above a real mainnet example: the first payer paid, the second payer's duplicate, and the money taken back as shielded ZEC" width="760"></a>
 
 <sub>The live site. The board shows a real NEAR Intents quote and the latest real invoices from the testnet contracts.</sub>
 
