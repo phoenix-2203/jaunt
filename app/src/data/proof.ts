@@ -25,6 +25,31 @@ export const RESCUE = {
   backZec: "0b2c2c4b8406a70ac2ba6b2ddf07967aca24d54e7d632cc7dce186f52c3e987f",
 };
 
+/** Payments that went wrong on BNB testnet, run on Dec 26, 2026 by scripts/testnet-mistakes.mts through the live executor and relay. */
+export const MISTAKES = [
+  {
+    what: "Too little",
+    text: "10 tUSDT arrived for a 25 tUSDT invoice. It wasn't paid, and 9.98 came back.",
+    invoiceId: "13",
+    arrived: "0x5bed396c67c7fdef7ba8bdc18dab1d6612e6fd7a3d16e20bc32ca4d237508322",
+    back: "0xd24cdf2fa7b37431c9b5c7cbc206054f6868fd49bfcfb81c7e706b2d89341e5f",
+  },
+  {
+    what: "Too much",
+    text: "30 tUSDT arrived for a 25 tUSDT invoice. The merchant got exactly 25, and 4.96 came back.",
+    invoiceId: "14",
+    arrived: "0x397c05f2e1b1b9ce54087bc34dfbc6ce0751b090198002baaa25e9cfee3c703c",
+    back: "0x3785b18c47ff663f9a5af2208d9e0d67682bef9191280a5983a752dd9180625e",
+  },
+  {
+    what: "Too late",
+    text: "25.02 tUSDT arrived after the due date. The invoice stayed unpaid, and 25.00 came back.",
+    invoiceId: "15",
+    arrived: "0xeb8ae78ea9c9699e07a5e76c761f1c1b16f0b32e3dabfa556befac7af52a17ea",
+    back: "0x1907c77216db2fb89b37875905a933ddfd7d71e3ce4a954cadd9d885cb41c56b",
+  },
+];
+
 export const RUNS: ProofRun[] = [
   {
     label: "The first of two payments for the same 1.50 USDT invoice settled it. The second was taken back: see above",
@@ -85,6 +110,7 @@ export const TESTS = {
   invariants: 5,
   node: 19,
   sdk: 16,
+  app: 9,
   fuzzRuns: 512,
   axeChecks: 2350,
   command: "npm test --workspace contracts && npm test --workspace sdk",

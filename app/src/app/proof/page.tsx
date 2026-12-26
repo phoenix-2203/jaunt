@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { CHAINS, isDeployed } from "@/lib/chains";
-import { RESCUE, RUNS, TESTS } from "@/data/proof";
+import { MISTAKES, RESCUE, RUNS, TESTS } from "@/data/proof";
 import { short } from "@/lib/format";
 
 const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
@@ -62,12 +62,12 @@ export default function ProofPage() {
             <div>
               <dt>Taken back</dt>
               <dd>
-                <a href={`${CHAINS[56].explorer}/tx/${RESCUE.reclaim}`}>Signed reclaim</a>, then <a href={`${ZCASH_TX}${RESCUE.backZec}`}>ZEC returned</a> to the shielded pool
+                <a href={`${CHAINS[56].explorer}/tx/${RESCUE.reclaim}`}>Signed reclaim</a>, then <a href={`${ZCASH_TX}${RESCUE.backZec}`}>0.00159923 ZEC returned</a> to the shielded pool
               </dd>
             </div>
             <div>
               <dt>What it cost</dt>
-              <dd>0.02 USDT for the relay and about $0.27 for the swap back.</dd>
+              <dd>0.02 USDT for the relay and about $0.27 for the swap back, by NEAR Intents' figures. It reports paying out 0.00152923 ZEC; the Zcash transaction carries 0.00007 more. We don't know why.</dd>
             </div>
           </dl>
           <p className="muted small">
@@ -123,16 +123,38 @@ export default function ProofPage() {
         </section>
 
         <section className="card">
+          <h2>Too little, too much, too late</h2>
+          <p>
+            The same pay code gets money back when a payment is wrong in other ways. These ran on BNB testnet with valueless test USDT, through the live executor and relay, and the payers held no BNB. They
+            haven't been tried with real money yet.
+          </p>
+          <dl className="rows">
+            {MISTAKES.map((m) => (
+              <div key={m.back}>
+                <dt>{m.what}</dt>
+                <dd>
+                  {m.text}
+                  <br />
+                  <span className="mono small">
+                    invoice #{m.invoiceId} · arrived <a href={`${CHAINS[97].explorer}/tx/${m.arrived}`}>{short(m.arrived, 8)}</a> · taken back <a href={`${CHAINS[97].explorer}/tx/${m.back}`}>{short(m.back, 8)}</a>
+                  </span>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        <section className="card">
           <h2>Tests</h2>
           <p>
             {TESTS.solidity} Solidity tests, including {TESTS.invariants} invariants fuzzed over {TESTS.fuzzRuns} random sequences of payments, reclaims and sweeps (money is
             never created or lost, never pooled, and no invoice is paid twice). {TESTS.node} tests run the SDK and the executor against deployed contracts, {TESTS.sdk} more test
-            the SDK alone, and a fork test runs on real BSC-USD.
+            the SDK alone, {TESTS.app} check that this site never loses a pay code, and a fork test runs on real BSC-USD.
           </p>
           <p className="code mono">{TESTS.command}</p>
           <p>
-            The whole flow in a headless browser on a local chain: create, pay, execute, prove a receipt, reject a forged proof, reclaim with no BNB, create with a wallet,
-            then {TESTS.axeChecks} accessibility checks and malformed input against every endpoint:
+            The whole flow in a headless browser on a local chain: create, pay, execute, prove a receipt, reject a forged proof, reclaim with no BNB, create with a wallet, pay twice from two windows, pay too little, too much and too late,
+            then more than {TESTS.axeChecks.toLocaleString("en-US")} accessibility checks and malformed input against every endpoint:
           </p>
           <p className="code mono">{TESTS.e2e}</p>
           <p>A mainnet rehearsal with live NEAR Intents quotes and a stand-in Noir wallet (no money moves):</p>
