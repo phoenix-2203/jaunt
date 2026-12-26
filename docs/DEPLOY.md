@@ -97,3 +97,7 @@ The executor's key is fresh and only for mainnet; it lives in the gitignored `.s
 4. Preflight with `CHAIN_ID=56`, `TOKEN=0x55d398326f99059fF775485246999027B3197955` and the executor URL. Every line must say ok.
 5. Real payments, in this order. (a) A 2 USDT invoice, paid with Noir (NEAR Intents won't deliver less than about 1.05 USDT). Wait for paid, then make a proof link. (b) One 2 USDT invoice, opened in two browser profiles; get both quotes before sending either, because the app won't quote a paid invoice. Pay both. One settles; on the other, choose *Take it back* and send it back as ZEC. Keep the invoice at 2 USDT or more: 1Click's minimum for the way back is about 1.08 USDT. (c) Send less ZEC than a quote asks for, and wait for the refund to the one-time address. (d) Restore that pay code's 24 words in a Zcash wallet and check the refund and the rescued ZEC are there.
 6. Record the Zcash transaction, the 1Click deposit address, the BSC delivery transaction and the execute transaction in `app/src/data/proof.ts` and the README.
+
+## Second address for the site
+
+Some networks can't reach `jauntpay.vercel.app` (one Nigerian provider timed out on Dec 26, 2026). `sudo ./scripts/vps-site.sh` on the VPS serves the same site at `https://jaunt.104-251-218-80.sslip.io` by passing requests to the main one. Pay codes kept in a browser belong to one address, so a payer who switches must enter theirs.
