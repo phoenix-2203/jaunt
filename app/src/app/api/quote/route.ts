@@ -44,7 +44,7 @@ export async function POST(req: Request) {
     // short of the invoice and never run. Refuse such a quote rather than risk it.
     const withdrawFee = BigInt((q.quote as { withdrawFee?: string }).withdrawFee ?? "0");
     if (withdrawFee > plan.fundAmount - invoice.amount) return bad("Network fees are unusually high right now. Try again in a few minutes.", 503);
-    return json({ vault: plan.vault, action: plan.action, fundAmount: plan.fundAmount, quote: q.quote, deadline: deadline.toISOString() });
+    return json({ vault: plan.vault, action: plan.action, fundAmount: plan.fundAmount, signed: q, quote: q.quote, deadline: deadline.toISOString() });
   } catch (e) {
     return bad(`Couldn't get a quote: ${(e as Error).message.slice(0, 200)}`, 502);
   }

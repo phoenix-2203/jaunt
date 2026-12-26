@@ -1,5 +1,5 @@
 import { createPublicClient, http, keccak256, stringToHex, type Address, type Hex, type PublicClient } from "viem";
-import { DEFAULT_MAX_TIP, invoiceAction, invoiceBookAbi, jauntFactoryViewAbi, predictVault, type Action, type PayKeys } from "@jaunt/sdk";
+import { DEFAULT_MAX_TIP, holdAction, invoiceAction, invoiceBookAbi, jauntFactoryViewAbi, predictVault, type Action, type PayKeys } from "@jaunt/sdk";
 import type { JauntChain } from "./chains";
 
 export type Invoice = {
@@ -66,6 +66,15 @@ export function planInvoicePayment(p: {
   });
   return { action, vault: predictVault(p.factory, p.codeHash, action, p.keys.reclaimKey), fundAmount: p.invoice.amount + maxTip };
 }
+
+/** Where a failed swap back to ZEC returns the money: a one-time address only the payer's pay code can move. */
+export function planHold(p: { factory: Address; codeHash: Hex; token: Address; reclaimKey: Address }): { action: Action; vault: Address } {
+  const action = holdAction(p.token);
+  return { action, vault: predictVault(p.factory, p.codeHash, action, p.reclaimKey) };
+}
+
+/** What the relay may keep from a reclaim: 0.02, the same cap as an execution tip. */
+export const RELAY_TIP = DEFAULT_MAX_TIP;
 
 export const erc20Abi = [
   { type: "function", name: "balanceOf", stateMutability: "view", inputs: [{ name: "a", type: "address" }], outputs: [{ type: "uint256" }] },

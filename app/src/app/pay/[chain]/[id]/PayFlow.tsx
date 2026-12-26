@@ -4,13 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Address, Hex } from "viem";
 import QRCode from "qrcode";
 import { getNoirWallet } from "@noir-wallet/sdk";
-import { jauntFactoryViewAbi, newPayKeys, payKeysFromCode, zip321Uri, type PayKeys, type OneClickQuote } from "@jaunt/sdk";
+import { assertQuote, jauntFactoryViewAbi, newPayKeys, ONE_CLICK_ASSETS, payKeysFromCode, refundWalletFromCode, zip321Uri, type OneClickQuote, type OneClickQuoteResponse, type PayKeys } from "@jaunt/sdk";
 import { CHAINS, isDeployed } from "@/lib/chains";
 import { erc20Abi, memoHash, planInvoicePayment, publicClient, readInvoice, vaultCodeHash, type Invoice, type PayPlan } from "@/lib/invoice";
 import { fmtAmount, fmtDate, fmtDuration, short } from "@/lib/format";
 
 type Quote = { vault: Address; fundAmount: string; quote: OneClickQuote; deadline: string };
-type Track = { swap?: string; vaultBalance?: bigint; closed?: boolean; paid?: boolean; checkedAt?: number };
+type Track = { swap?: string; vaultBalance?: bigint; closed?: boolean; paid?: boolean; receipt?: Hex; checkedAt?: number };
 
 const storeKey = (chainId: number, id: string) => `jaunt:pay:${chainId}:${id}`;
 const quoteKey = (chainId: number, id: string) => `jaunt:quote:${chainId}:${id}`;
@@ -146,26 +146,44 @@ export function PayFlow({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
       .catch(() => setRegistered("skipped"));
   }, [plan, keys, saved, registered, c.executorUrl, chainId]);
 
-  async function fetchQuote(refund: string): Promise<Quote> {
+  /**
+   * 1Click publishes a swap's refund address, so by default it is a one-time address made from the pay
+   * code, never the payer's own: nothing then ties this payment to their others.
+   */
+  async function fetchQuote(): Promise<Quote> {
     if (!keys || !plan) throw new Error("No pay code yet.");
+    const refund = refundTo.trim() || (await refundWalletFromCode(keys.code)).address;
     const r = await fetch("/api/quote", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ invoiceId, reclaimKey: keys.reclaimKey, receiptKey: keys.receiptKey, refundTo: refund.trim() }),
+      body: JSON.stringify({ invoiceId, reclaimKey: keys.reclaimKey, receiptKey: keys.receiptKey, refundTo: refund }),
     });
     const b = await r.json();
     if (!r.ok) throw new Error(b.error ?? "Quote failed.");
     // Never trust the server's vault: it must equal the one computed here from the pay code.
     if (String(b.vault).toLowerCase() !== plan.vault.toLowerCase()) throw new Error("The quote points at a different address. Not showing it.");
     if (b.fundAmount !== plan.fundAmount.toString()) throw new Error("The quote is for a different amount. Not showing it.");
-    return b as Quote;
+    // Nor its deposit address: 1Click must have signed this exact quote.
+    const signed = b.signed as OneClickQuoteResponse;
+    assertQuote(signed, {
+      swapType: "EXACT_OUTPUT",
+      originAsset: ONE_CLICK_ASSETS.ZEC,
+      destinationAsset: ONE_CLICK_ASSETS.BSC_USDT,
+      amount: plan.fundAmount.toString(),
+      recipient: plan.vault,
+      recipientType: "DESTINATION_CHAIN",
+      refundTo: refund,
+      refundType: "ORIGIN_CHAIN",
+      slippageTolerance: 100,
+    });
+    return { vault: plan.vault, fundAmount: b.fundAmount, quote: signed.quote, deadline: signed.quoteRequest.deadline as string };
   }
 
   async function getQuote() {
     setBusy("quote");
     setError("");
     try {
-      setQuote(await fetchQuote(refundTo));
+      setQuote(await fetchQuote());
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -173,16 +191,17 @@ export function PayFlow({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
     }
   }
 
-  /** One click: Noir connects, refunds go to the payer's own shielded address, Noir sends the exact ZEC. */
+  /** One click: Noir connects and sends the exact ZEC. Its own addresses are never passed on. */
   async function payWithNoir() {
     const noir = getNoirWallet();
     if (!noir) return setError("Noir Wallet isn't available in this browser.");
     setBusy("noir");
     setError("");
     try {
-      const conn = await noir.zcash.connect();
-      if (!conn.shielded) throw new Error("Noir didn't share a shielded address.");
-      const q = quote ?? (await fetchQuote(conn.shielded));
+      await noir.zcash.connect();
+      // A quote close to its deadline could be refunded instead of swapped: get a new one.
+      const fresh = quote && new Date(quote.deadline).getTime() > Date.now() + 20 * 60_000;
+      const q = fresh ? quote : await fetchQuote();
       setQuote(q);
       const txid = await noir.zcash.sendTransaction({ to: q.quote.depositAddress, amount: q.quote.amountInFormatted, fundingSource: "shielded" });
       setNoirTx(txid);
@@ -233,7 +252,7 @@ export function PayFlow({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
             .catch(() => undefined)
         : Promise.resolve(undefined),
     ]);
-    setTrack((t) => ({ swap: swap ?? t.swap, vaultBalance: bal ?? t.vaultBalance, closed: closed ?? t.closed, paid: inv?.paid ?? t.paid, checkedAt: Date.now() }));
+    setTrack((t) => ({ swap: swap ?? t.swap, vaultBalance: bal ?? t.vaultBalance, closed: closed ?? t.closed, paid: inv?.paid ?? t.paid, receipt: inv?.receipt ?? t.receipt, checkedAt: Date.now() }));
   }, [plan, invoice, c, quote]);
 
   const timer = useRef<ReturnType<typeof setInterval>>(undefined);
@@ -243,9 +262,14 @@ export function PayFlow({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
     timer.current = setInterval(() => void poll(), 6000);
     return () => clearInterval(timer.current);
   }, [plan, saved, poll]);
+  // The receipt on chain says whose payment settled the invoice: this pay code's, or somebody else's.
+  const isPaid = Boolean(track.paid || invoice?.paid);
+  const receiptOnChain = track.receipt ?? invoice?.receipt;
+  const paidByMe = isPaid && Boolean(plan) && receiptOnChain?.toLowerCase() === plan!.action.ref.toLowerCase();
+  const duplicate = isPaid && Boolean(plan) && !paidByMe;
   useEffect(() => {
-    if (track.paid) clearInterval(timer.current);
-  }, [track.paid]);
+    if (paidByMe) clearInterval(timer.current);
+  }, [paidByMe]);
 
   if (error && !invoice) return <p className="notice danger">{error}</p>;
   if (!invoice) return <p className="muted">Reading the invoice from {c.label}…</p>;
@@ -290,7 +314,7 @@ export function PayFlow({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
           )}
           <div>
             <dt>Status</dt>
-            <dd>{invoice.paid || track.paid ? <span className="tag ok">Paid</span> : expired ? <span className="tag bad">Expired</span> : <span className="tag">Open</span>}</dd>
+            <dd>{isPaid ? <span className="tag ok">Paid</span> : expired ? <span className="tag bad">Expired</span> : <span className="tag">Open</span>}</dd>
           </div>
         </dl>
       </section>
@@ -355,7 +379,7 @@ export function PayFlow({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
         </section>
       )}
 
-      {keys && saved && plan && !track.paid && !invoice.paid && (
+      {keys && saved && plan && !isPaid && (
         <section className="card">
           <h2>2. Pay from shielded ZEC</h2>
           <dl className="rows">
@@ -382,7 +406,7 @@ export function PayFlow({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
                   <button className="btn primary" disabled={Boolean(busy)} onClick={payWithNoir}>
                     {busy === "noir" ? "Waiting for Noir…" : "Pay with Noir"}
                   </button>
-                  <p className="muted small">Noir sends exactly the quoted ZEC from your shielded balance after you approve it. Refunds, if any, go back to your Noir shielded address.</p>
+                  <p className="muted small">Noir sends exactly the quoted ZEC from your shielded balance after you approve it. If the swap fails, the ZEC goes to a one-time Zcash address made from your pay code, so your own address is never published.</p>
                 </div>
               )}
               {noirTx && (
@@ -393,14 +417,20 @@ export function PayFlow({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
               {!quote && !noirTx && (
                 <>
                   {noirFound && <p className="muted small">Or pay from another Zcash wallet:</p>}
-                  <label className="field">
-                    <span>Refund address on Zcash</span>
-                    <input value={refundTo} onChange={(e) => setRefundTo(e.target.value)} placeholder="u1… from your wallet's receive screen" />
-                    <small>If the swap can't complete, NEAR Intents sends your ZEC back here. Use a fresh unified address (u1…) from your own wallet; a transparent t-address shows the refund in public.</small>
-                  </label>
-                  <button className="btn primary" disabled={busy === "quote" || !refundTo.trim()} onClick={getQuote}>
+                  <button className="btn primary" disabled={busy === "quote"} onClick={getQuote}>
                     {busy === "quote" ? "Getting a live quote…" : "Get a live quote"}
                   </button>
+                  {!noirFound && (
+                    <p className="muted small">If the swap fails, the ZEC goes to a one-time Zcash address made from your pay code, so your own address is never published.</p>
+                  )}
+                  <details>
+                    <summary>Use my own refund address instead</summary>
+                    <label className="field">
+                      <span>Refund address on Zcash</span>
+                      <input value={refundTo} onChange={(e) => setRefundTo(e.target.value)} placeholder="u1… from your wallet's receive screen" spellCheck={false} />
+                      <small>NEAR Intents shows this address to anyone who looks up the swap. If you use it for more than one payment, those payments can be linked.</small>
+                    </label>
+                  </details>
                   <p className="muted small">Using Zodl? In CrossPay, choose USDT on BNB Chain, paste the Jaunt address, and enter exactly the amount above.</p>
                 </>
               )}
@@ -427,7 +457,7 @@ export function PayFlow({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
 
       {keys && saved && plan && (
         <section className="card">
-          <h2>{track.paid || invoice.paid ? "Paid" : "3. Tracking"}</h2>
+          <h2>{paidByMe ? "Paid" : duplicate ? "Already paid by someone else" : "3. Tracking"}</h2>
           <ol className="track">
             {c.live && (
               <Step
@@ -450,23 +480,43 @@ export function PayFlow({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
               active
               label="Jaunt address funded"
               detail={
-                track.closed || track.paid || invoice.paid
+                paidByMe
                   ? `Received ${fmtAmount(plan.fundAmount, c.tokenDecimals)} ${c.tokenSymbol} and paid it out`
                   : track.vaultBalance !== undefined
                     ? `${fmtAmount(track.vaultBalance, c.tokenDecimals)} of ${fmtAmount(plan.fundAmount, c.tokenDecimals)} ${c.tokenSymbol}`
                     : "Checking…"
               }
             />
-            <Step done={Boolean(track.paid)} active={Boolean(track.closed)} label="Invoice paid on chain" detail={track.paid ? "The merchant has been paid." : registered === "yes" ? "An executor is watching this address" : "Anyone can execute once funded"} />
+            <Step done={isPaid} active={Boolean(track.closed)} label="Invoice paid on chain" detail={paidByMe ? "The merchant has been paid." : duplicate ? "Another payment settled this invoice first" : registered === "yes" ? "An executor is watching this address" : "Anyone can execute once funded"} />
           </ol>
-          {track.paid && (
+          {paidByMe && (
             <a className="btn primary" href={`/receipt/${c.key}/${invoiceId}`}>
               Open my receipt
             </a>
           )}
-          {!(track.paid || invoice.paid) && (
+          {(track.swap === "REFUNDED" || track.swap === "FAILED") && (
+            <p className="notice">
+              The swap didn't go through. Your ZEC goes back to this payment's one-time Zcash wallet. <a href={`/reclaim/${c.key}/${invoiceId}`}>Open it with your pay code</a>.
+            </p>
+          )}
+          {!isPaid && (
             <p className="muted small">
               Need the money back before it executes? <a href={`/reclaim/${c.key}/${invoiceId}`}>Reclaim with your pay code</a>.
+            </p>
+          )}
+          {duplicate && (track.vaultBalance ?? 0n) > 0n && (
+            <div className="stack">
+              <p className="notice">
+                Your {fmtAmount(track.vaultBalance!, c.tokenDecimals)} {c.tokenSymbol} can't go to the merchant twice. It's waiting at your Jaunt address. Take it back before {fmtDate(invoice.expiry)}; after that it can go to the merchant.
+              </p>
+              <a className="btn primary" href={`/reclaim/${c.key}/${invoiceId}`}>
+                Take it back
+              </a>
+            </div>
+          )}
+          {duplicate && track.vaultBalance === 0n && !track.closed && (
+            <p className="notice">
+              If you haven't sent your ZEC, don't send it. If you have, the money lands at your Jaunt address and you can take it back here.
             </p>
           )}
         </section>
@@ -485,7 +535,7 @@ function swapLabel(s: string): string {
       INCOMPLETE_DEPOSIT: "Deposit too small. Send the rest or wait for a refund",
       PROCESSING: "Swapping",
       SUCCESS: "Delivered to the Jaunt address",
-      REFUNDED: "Refunded to your Zcash address",
+      REFUNDED: "Refunded in ZEC",
       FAILED: "Failed. Refund in progress",
     }[s] ?? s
   );

@@ -8,6 +8,7 @@ const origin = (u: string | undefined, fallback: string) => {
   }
 };
 
+// 'wasm-unsafe-eval' lets the page run its own bundled module that makes one-time Zcash addresses; it doesn't allow eval.
 // The browser only talks to this app and the two RPC endpoints. Nothing else may load or connect.
 const rpc = [
   origin(process.env.NEXT_PUBLIC_BSC_RPC_URL, "https://bsc-rpc.publicnode.com"),
@@ -16,7 +17,7 @@ const rpc = [
 const dev = process.env.NODE_ENV !== "production";
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${dev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "font-src 'self'",
