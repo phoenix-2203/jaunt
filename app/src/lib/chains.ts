@@ -31,13 +31,14 @@ export const CHAINS: Record<56 | 97, JauntChain> = {
     chain: bsc,
     rpcUrl: process.env.NEXT_PUBLIC_BSC_RPC_URL || "https://bsc-rpc.publicnode.com",
     explorer: "https://bscscan.com",
-    factory: addr(process.env.NEXT_PUBLIC_BSC_FACTORY),
-    book: addr(process.env.NEXT_PUBLIC_BSC_BOOK),
+    // Deployed Dec 26, 2026. Set these to an empty value to switch mainnet off.
+    factory: addr(process.env.NEXT_PUBLIC_BSC_FACTORY ?? "0x8914a780af469CbA642584FA70641474C4e24526"),
+    book: addr(process.env.NEXT_PUBLIC_BSC_BOOK ?? "0xd5b568f29b84069B6A7AAEAD12b95db4D2340A65"),
     token: BSC_USD,
     tokenSymbol: "USDT",
     tokenDecimals: 18,
     live: true,
-    executorUrl: process.env.NEXT_PUBLIC_BSC_EXECUTOR_URL || "",
+    executorUrl: process.env.NEXT_PUBLIC_BSC_EXECUTOR_URL ?? "https://jaunt-exec-bsc.104-251-218-80.sslip.io",
   },
   97: {
     id: 97,

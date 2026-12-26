@@ -371,7 +371,7 @@ export default async function Home() {
             </details>
             <details>
               <summary>Is it on mainnet?</summary>
-              <p>The contracts and the full flow are live on BNB testnet, with live mainnet quotes. A real mainnet payment from shielded ZEC is next; its hashes will be on the proof page.</p>
+              <p>The contracts are live on BNB Smart Chain and on BNB testnet, with their source verified on Sourcify. A first real payment from shielded ZEC is next; its hashes will be on the proof page. Jaunt isn't audited, so use small amounts.</p>
             </details>
             <details>
               <summary>Has it been audited?</summary>

@@ -34,7 +34,7 @@ echo "factory $FACTORY  book $BOOK  token $TOKEN"
   STORE_PATH="$LOGS/intents.json" node --experimental-strip-types src/server.ts >"$LOGS/executor.log" 2>&1) & pids+=($!)
 wait_for http://127.0.0.1:8787/health
 
-(cd app && export NEXT_PUBLIC_BSC_TESTNET_RPC_URL=http://127.0.0.1:8545 NEXT_PUBLIC_BSC_TESTNET_FACTORY=$FACTORY NEXT_PUBLIC_BSC_TESTNET_BOOK=$BOOK \
+(cd app && export NEXT_PUBLIC_BSC_FACTORY= NEXT_PUBLIC_BSC_BOOK= NEXT_PUBLIC_BSC_EXECUTOR_URL= NEXT_PUBLIC_BSC_TESTNET_RPC_URL=http://127.0.0.1:8545 NEXT_PUBLIC_BSC_TESTNET_FACTORY=$FACTORY NEXT_PUBLIC_BSC_TESTNET_BOOK=$BOOK \
   NEXT_PUBLIC_BSC_TESTNET_TOKEN=$TOKEN NEXT_PUBLIC_BSC_TESTNET_EXECUTOR_URL=http://127.0.0.1:8787 SIMULATOR_PRIVATE_KEY=$K2
   if [ "${E2E_PROD:-}" = 1 ]; then npx next build >"$LOGS/build.log" 2>&1 && exec npx next start -p 3100 >"$LOGS/app.log" 2>&1
   else exec npx next dev -p 3100 >"$LOGS/app.log" 2>&1; fi) & pids+=($!)

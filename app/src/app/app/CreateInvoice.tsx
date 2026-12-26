@@ -15,7 +15,8 @@ type Made = { chain: JauntChain; id: bigint; hash: string; note: string };
 export function CreateInvoice() {
   const mainnet = CHAINS[56];
   const testnet = CHAINS[97];
-  const [chainId, setChainId] = useState<56 | 97>(isDeployed(mainnet) ? 56 : 97);
+  // Testnet first, so anyone can try the whole flow with no wallet and no money.
+  const [chainId, setChainId] = useState<56 | 97>(97);
   const c = CHAINS[chainId];
   const [amount, setAmount] = useState("25");
   const [note, setNote] = useState("");
@@ -109,6 +110,7 @@ export function CreateInvoice() {
             </button>
           ))}
         </div>
+        {c.live && <p className="notice warn">This invoice is for real USDT on BNB Smart Chain. Jaunt isn't audited: use small amounts.</p>}
         {!c.live && <p className="notice warn">Testnet invoices are paid with valueless test USDT through the simulator.</p>}
 
         <label className="field">
