@@ -3,6 +3,7 @@
 // invoice + tip of BSC-USD arrives (here from an impersonated holder, standing in for NEAR Intents)
 // -> the executor pays the invoice. Prints gas and what each side ended with.
 // Usage (from app/): RPC_URL=http://127.0.0.1:8547 FACTORY=… BOOK=… EXECUTOR_URL=… node --experimental-strip-types ../scripts/fork_pay.mts
+import { writeFileSync } from "node:fs";
 import { createPublicClient, createTestClient, createWalletClient, http, parseAbi, parseEther, formatEther, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { bsc } from "viem/chains";
@@ -51,7 +52,8 @@ if (!holder) throw new Error("no BSC-USD holder with enough balance on this fork
 await test.impersonateAccount({ address: holder });
 await test.setBalance({ address: holder, value: parseEther("1") });
 const hw = createWalletClient({ chain, transport, account: holder });
-await pc.waitForTransactionReceipt({ hash: await hw.writeContract({ address: BSC_USD, abi: erc20, functionName: "transfer", args: [vault, need] }) });
+const deliveryTx = await hw.writeContract({ address: BSC_USD, abi: erc20, functionName: "transfer", args: [vault, need] });
+await pc.waitForTransactionReceipt({ hash: deliveryTx });
 await test.stopImpersonatingAccount({ address: holder });
 
 const health = await (await fetch(`${executorUrl}/health`)).json();
@@ -83,4 +85,9 @@ const out = {
   secondsToPaid: Math.round((Date.now() - started) / 1000),
 };
 console.log(JSON.stringify(out, null, 2));
+// Evidence in the same shape as proof/mainnet.json, so verify-mainnet.mts can be rehearsed on the fork.
+if (process.env.EVIDENCE_OUT && execHash) {
+  const evidence = { chainId: out.chainId, factory, book, token: BSC_USD, payments: [{ label: "Fork rehearsal", invoiceId: Number(invoiceId), deliveryTx, payTx: execHash }] };
+  writeFileSync(process.env.EVIDENCE_OUT, JSON.stringify(evidence, null, 2));
+}
 if (out.merchantReceived !== "25" || out.vaultLeft !== "0") throw new Error("wrong amounts");

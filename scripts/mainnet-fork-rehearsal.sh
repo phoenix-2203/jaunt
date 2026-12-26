@@ -42,6 +42,9 @@ for _ in $(seq 1 30); do curl -sf http://127.0.0.1:8788/health >/dev/null && bre
   EXECUTOR_URL=http://127.0.0.1:8788 node --experimental-strip-types ../scripts/preflight.mts)
 
 # 4. One payment end to end in real BSC-USD.
-(cd app && RPC_URL=$RPC FACTORY=$FACTORY BOOK=$BOOK EXECUTOR_URL=http://127.0.0.1:8788 node --experimental-strip-types ../scripts/fork_pay.mts)
+(cd app && RPC_URL=$RPC FACTORY=$FACTORY BOOK=$BOOK EXECUTOR_URL=http://127.0.0.1:8788 EVIDENCE_OUT="$LOGS/fork-evidence.json" node --experimental-strip-types ../scripts/fork_pay.mts)
+
+# 5. The judges' mainnet check, run on this fork's payment.
+(cd app && RPC_URL=$RPC EVIDENCE="$LOGS/fork-evidence.json" node --experimental-strip-types ../scripts/verify-mainnet.mts)
 rm -rf contracts/ignition/deployments/fork-rehearsal
 echo "mainnet fork rehearsal: pass"
