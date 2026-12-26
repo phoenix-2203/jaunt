@@ -1,6 +1,6 @@
 # Jaunt
 
-**Pay a BNB Chain invoice from shielded ZEC. The merchant gets USDT on chain; the payer's Zcash wallet is never linked to it.**
+**Pay a BNB Chain invoice from shielded ZEC. The merchant gets USDT on chain, the money can only pay that invoice, the payer can get it back if anything goes wrong, and the payer can prove they paid.**
 
 A merchant creates an invoice on BNB Chain and sends a link. The payer opens it, saves a one-time pay code, and pays in ZEC from their shielded balance, with one click in Noir Wallet or by QR from any Zcash wallet. NEAR Intents swaps the ZEC into exactly the invoice amount of USDT and delivers it to a one-time Jaunt address made for this payment. The address can do only one thing, pay that invoice, and anyone may run it for a 0.02 USDT tip. If anything stalls, the pay code gets the money back. Later, the same code proves the payer paid, without showing a wallet.
 
@@ -70,6 +70,7 @@ If the swap fails, NEAR Intents refunds the ZEC. If the USDT lands but can't pay
 | **Hidden** | Which Zcash wallet paid. The ZEC leaves the shielded pool; on BNB Chain the payment comes from NEAR Intents into a one-time address. |
 | **Public, by design** | The invoice: amount, merchant address, due date, and that it was paid. Only a hash of the merchant's note goes on chain. |
 | **Linkable** | The swap. NEAR Intents' ZEC deposit address is transparent (`t1…`, checked Dec 19, 2026), and anyone can ask 1Click which Jaunt address a deposit paid. Timing and amount can be matched. |
+| **Refund address** | Public today. 1Click's status for a deposit, which anyone can read, includes the Zcash refund address (checked Dec 26, 2026). With Noir that is the payer's own shielded address, so payments made from the same address can be linked to each other. Fix in progress: one-time refund addresses or 1Click's confidential mode. |
 | **Seen by services** | NEAR Intents sees the swap and the refund address. Jaunt's server sees page loads like any website; the executor never sees the payer's IP (requests go through the app). |
 
 Details in [PRIVACY.md](PRIVACY.md).

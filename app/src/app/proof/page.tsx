@@ -125,7 +125,7 @@ export default function ProofPage() {
             </div>
             <div>
               <dt>Who sees more</dt>
-              <dd>NEAR Intents sees the swap and your refund address. Jaunt's server sees your IP when you load the page, like any website. Neither learns your wallet's balance or history.</dd>
+              <dd>NEAR Intents sees the swap and your refund address, and its public status page shows that refund address to anyone who has the deposit address. With Noir it is your own shielded address, so payments from it can be linked to each other; a fix is in progress. Jaunt's server sees your IP when you load the page, like any website. Neither learns your wallet's balance or history.</dd>
             </div>
           </dl>
         </section>
