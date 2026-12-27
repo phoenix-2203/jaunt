@@ -10,7 +10,7 @@ import { erc20Abi, invoiceName, noteMatches, planInvoicePayment, publicClient, r
 import { fmtAmount, fmtDate, fmtDuration, short } from "@/lib/format";
 import { browserStores, codeThatPaid, keepCode, keptCodes, setTabCode, tabCode, type KeptCode } from "@/lib/codestore";
 import { paidBefore, rememberPayee } from "@/lib/payees";
-import { swapStatus, wantsConfidential } from "@/lib/swap";
+import { NoConfidentialQuote, setNormalMode, swapStatus, useConfidential, wantsConfidential } from "@/lib/swap";
 import { CodePicker } from "@/components/CodePicker";
 import { RescueDemo } from "./RescueDemo";
 
@@ -38,6 +38,8 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
   const [restoreInput, setRestoreInput] = useState("");
   const [refundTo, setRefundTo] = useState("");
   const [quote, setQuote] = useState<Quote>();
+  const confidential = useConfidential();
+  const [offerNormal, setOfferNormal] = useState(false);
   const [busy, setBusy] = useState("");
   const [sim, setSim] = useState<{ hash: string | null }>();
   const [track, setTrack] = useState<Track>({});
@@ -190,6 +192,7 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
       body: JSON.stringify({ invoiceId, reclaimKey: keys.reclaimKey, receiptKey: keys.receiptKey, rule: keys.rule, refundTo: refund, confidential: String(confidential) }),
     });
     const b = await r.json();
+    if (b.code === "not-confidential") throw new NoConfidentialQuote(b.error);
     if (!r.ok) throw new Error(b.error ?? "Quote failed.");
     // Never trust the server's vault: it must equal the one computed here from the pay code.
     if (String(b.vault).toLowerCase() !== plan.vault.toLowerCase()) throw new Error("The quote points at a different address. Not showing it.");
@@ -212,13 +215,20 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
     return { vault: plan.vault, fundAmount: b.fundAmount, quote: signed.quote, deadline: signed.quoteRequest.deadline as string, refundTo: refund, confidential };
   }
 
+  /** Without a confidential quote, the payer chooses: try again, or pay the normal way knowing what it shows. */
+  function quoteFailed(e: Error, fallback = "") {
+    if (e instanceof NoConfidentialQuote) setOfferNormal(true);
+    else setError(e.message.split("\n")[0] || fallback);
+  }
+
   async function getQuote() {
     setBusy("quote");
+    setOfferNormal(false);
     setError("");
     try {
       setQuote(await fetchQuote());
     } catch (e) {
-      setError((e as Error).message);
+      quoteFailed(e as Error);
     } finally {
       setBusy("");
     }
@@ -229,6 +239,7 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
     const noir = getNoirWallet();
     if (!noir) return setError("Noir Wallet isn't available in this browser.");
     setBusy("noir");
+    setOfferNormal(false);
     setError("");
     try {
       await noir.zcash.connect();
@@ -244,7 +255,7 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
         body: JSON.stringify({ depositAddress: q.quote.depositAddress, txHash: txid }),
       }).catch(() => undefined);
     } catch (e) {
-      setError((e as Error).message.split("\n")[0] || "Noir didn't send the payment.");
+      quoteFailed(e as Error, "Noir didn't send the payment.");
     } finally {
       setBusy("");
     }
@@ -480,6 +491,30 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
             )
           ) : c.live ? (
             <>
+              {!quote && !noirTx && !offerNormal && (
+                <p className="small">
+                  {confidential ? (
+                    "Confidential: strangers can't look up which invoice your ZEC paid."
+                  ) : (
+                    <>
+                      Normal mode: anyone with the deposit address can look up which invoice it paid.{" "}
+                      <button className="linklike" type="button" onClick={() => setNormalMode(false)}>
+                        Use confidential mode
+                      </button>
+                    </>
+                  )}
+                </p>
+              )}
+              {offerNormal && !quote && !noirTx && (
+                <div className="notice warn stack" role="alert">
+                  <p>
+                    Confidential mode isn't available right now. Nothing has been sent. Try again in a few minutes, or use normal mode: it works the same, but anyone with the deposit address can look up which invoice it paid.
+                  </p>
+                  <button className="btn" type="button" onClick={() => (setNormalMode(true), setOfferNormal(false))}>
+                    Use normal mode
+                  </button>
+                </div>
+              )}
               {noirFound && !noirTx && (
                 <div className="stack">
                   <button className="btn primary" disabled={Boolean(busy)} onClick={payWithNoir}>
@@ -510,7 +545,7 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
                     <label className="field">
                       <span>Refund address on Zcash</span>
                       <input value={refundTo} onChange={(e) => setRefundTo(e.target.value)} placeholder="u1… from your wallet's receive screen" spellCheck={false} />
-                      <small>NEAR Intents shows this address to anyone who looks up the swap. If you use it for more than one payment, those payments can be linked.</small>
+                      <small>{confidential ? "NEAR Intents sees this address." : "NEAR Intents shows this address to anyone who looks up the swap."} If you use it for more than one payment, those payments can be linked.</small>
                     </label>
                   </details>
                   <p className="muted small">Using Zodl? In CrossPay, choose USDT on BNB Chain, paste the Jaunt address, and enter exactly the amount above.</p>
@@ -703,7 +738,7 @@ function QuoteCard({ q }: { q: Quote }) {
         </div>
         <p className="muted small">
           Scan with Noir or any ZIP-321 wallet. About {fmtDuration(q.quote.timeEstimate ?? 460)} to arrive. Quote valid for {fmtDuration(left)}; after that, NEAR Intents refunds.
-          {q.confidential ? " Confidential: NEAR Intents settles this swap out of public view, and nobody can look up where this deposit address paid. The deposit and the payout are still public on Zcash and BNB Chain." : ""}
+          {q.confidential ? " Confidential: NEAR Intents settles this swap out of public view, and strangers can't look up where this deposit address paid. The deposit and the payout are still public on Zcash and BNB Chain." : ""}
           {q.quote.amountInUsd ? ` About $${Number(q.quote.amountInUsd).toFixed(2)} at today's price.` : ""}
         </p>
       </div>

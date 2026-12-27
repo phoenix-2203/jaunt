@@ -8,7 +8,7 @@ import { CHAINS, isDeployed } from "@/lib/chains";
 import { erc20Abi, invoiceName, planHold, planInvoicePayment, publicClient, readInvoice, RELAY_TIP, vaultCodeHash, type Invoice } from "@/lib/invoice";
 import { fmtAmount, fmtDate, short } from "@/lib/format";
 import { browserStores, codeWithMoney, keepRescue, rescueOf } from "@/lib/codestore";
-import { swapStatus, wantsConfidential } from "@/lib/swap";
+import { swapStatus, wantsConfidentialRescue } from "@/lib/swap";
 import { usePayCodes } from "@/components/usePayCodes";
 import { CodePicker, OtherCode } from "@/components/CodePicker";
 import { PayCodeInput } from "@/components/PayCodeInput";
@@ -196,7 +196,7 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
     run(async () => {
       setZec(undefined);
       const zcashAddress = zAddr.trim() || (await refundWalletFromCode(keys!.code)).address;
-      const confidential = wantsConfidential();
+      const confidential = wantsConfidentialRescue();
       const r = await fetch("/api/rescue-quote", {
         method: "POST",
         headers: { "content-type": "application/json" },

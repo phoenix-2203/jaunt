@@ -35,6 +35,15 @@ def mint(to, amount):  # TestUSD.mint stands in for NEAR Intents' delivery
     rpc("eth_sendTransaction", {"from": rpc("eth_accounts")[0], "to": BSC_USD, "data": "0x40c10f19" + word(to) + word(amount)})
 def balance(a): return int(rpc("eth_call", {"to": BSC_USD, "data": "0x70a08231" + word(a)}, "latest"), 16)
 
+def choose_normal(pg):
+    """This server has no partner key, so NEAR Intents won't give a confidential quote. Nothing is sent until the payer picks normal mode."""
+    expect(pg.get_by_text("strangers can't look up which invoice your ZEC paid")).to_be_visible(timeout=30000)
+    pg.get_by_role("button", name="Pay with Noir").click()
+    expect(pg.get_by_text("Confidential mode isn't available right now.")).to_be_visible(timeout=60000)
+    assert pg.evaluate("window.__noirSent") == [], "nothing may be sent without the payer's choice"
+    pg.get_by_role("button", name="Use normal mode").click()
+    expect(pg.get_by_text("Normal mode: anyone with the deposit address")).to_be_visible()
+
 def open_payment(ctx, base, inv):
     """A payer opens the invoice, saves a pay code and gets a real quote with Noir."""
     pg = ctx.new_page()
@@ -42,6 +51,7 @@ def open_payment(ctx, base, inv):
     expect(pg.get_by_text("25.00 USDT")).to_be_visible(timeout=30000)
     pg.get_by_role("button", name="Make my pay code").click()
     pg.get_by_role("button", name="I saved it. Continue").click()
+    choose_normal(pg)
     with pg.expect_response(re.compile(r"/api/quote$"), timeout=60000) as qr:
         pg.get_by_role("button", name="Pay with Noir").click()
     assert qr.value.ok, qr.value.json()
@@ -59,6 +69,7 @@ with sync_playwright() as p:
     expect(pg.get_by_text("25.00 USDT")).to_be_visible(timeout=30000)
     pg.get_by_role("button", name="Make my pay code").click()
     pg.get_by_role("button", name="I saved it. Continue").click()
+    choose_normal(pg)
     with pg.expect_response(re.compile(r"/api/quote$"), timeout=60000) as qr:
         pg.get_by_role("button", name="Pay with Noir").click()
     resp = qr.value
@@ -96,12 +107,14 @@ with sync_playwright() as p:
     ctx3 = b.new_context(); ctx3.add_init_script(NOIR)
     def tamper(route):
         r = route.fetch(); j = r.json()
+        if "signed" not in j: return route.fulfill(response=r)
         j["signed"]["quote"]["depositAddress"] = j["quote"]["depositAddress"] = OWN
         route.fulfill(response=r, json=j)
     pt = ctx3.new_page(); pt.route("**/api/quote", tamper)
     pt.goto(f"{BASE}/pay/bsc/{INV}")
     pt.get_by_role("button", name="Make my pay code").click()
     pt.get_by_role("button", name="I saved it. Continue").click()
+    choose_normal(pt)
     pt.get_by_role("button", name="Pay with Noir").click()
     expect(pt.get_by_text("signature on this quote doesn't check out")).to_be_visible(timeout=60000)
     assert pt.evaluate("window.__noirSent") == []
@@ -176,5 +189,5 @@ with sync_playwright() as p:
     expect(pw.get_by_text("a token Jaunt doesn't pay in")).to_be_visible(timeout=30000)
     assert not errors, errors
     b.close()
-print("rehearsal: quote kept across reload, wrong-token invoice refused, real quote for the predicted vault, Noir asked to send exactly it from shielded funds, 1Click shows it pending")
+print("rehearsal: no confidential quote means nothing is sent until the payer picks normal mode, quote kept across reload, wrong-token invoice refused, real quote for the predicted vault, Noir asked to send exactly it from shielded funds, 1Click shows it pending")
 print("rescue: two people paid one invoice, one was settled, the other came back through a signed ZEC quote with no BNB; one-time refund addresses; unsigned deposit address refused; failed-swap money recovered from the hold address")

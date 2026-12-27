@@ -2,7 +2,7 @@ import { isAddress, type Address } from "viem";
 import { zecToBscQuoteBody } from "@jaunt/sdk";
 import { CHAINS, isDeployed } from "@/lib/chains";
 import { isInvoiceRef, planInvoicePayment, readInvoice, vaultCodeHash } from "@/lib/invoice";
-import { bad, clientKey, json, limited, quoteSwap, ruleFrom } from "@/lib/server";
+import { bad, clientKey, json, limited, NotConfidential, quoteSwap, ruleFrom } from "@/lib/server";
 
 /**
  * Builds a real 1Click EXACT_OUTPUT quote that pays the payer's Jaunt vault on BNB Smart Chain.
@@ -47,6 +47,10 @@ export async function POST(req: Request) {
     if (withdrawFee > plan.fundAmount - invoice.amount) return bad("Network fees are unusually high right now. Try again in a few minutes.", 503);
     return json({ vault: plan.vault, action: plan.action, fundAmount: plan.fundAmount, signed: q, quote: q.quote, deadline: deadline.toISOString() });
   } catch (e) {
+    if (e instanceof NotConfidential) {
+      console.error(`no confidential quote: ${e.message.slice(0, 200)}`);
+      return json({ error: "NEAR Intents didn't give a confidential quote.", code: "not-confidential" }, { status: 503 });
+    }
     return bad(`Couldn't get a quote: ${(e as Error).message.slice(0, 200)}`, 502);
   }
 }

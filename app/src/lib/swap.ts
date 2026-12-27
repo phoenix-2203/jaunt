@@ -1,15 +1,42 @@
 /** Browser side of a swap: whether to ask for a confidential one, and how to follow it. */
+import { useSyncExternalStore } from "react";
 
-const FLAG = "jaunt:confidential";
+// Payments are confidential unless the payer picks normal mode in this tab, which the page only offers when
+// NEAR Intents won't give a confidential quote.
+const NORMAL = "jaunt:normal";
+let normalHere = false; // for browsers that block storage
+const listeners = new Set<() => void>();
 
-/** Confidential swaps are being tried out: only a page opened with ?confidential=1 asks for one, and its tab remembers. */
 export function wantsConfidential(): boolean {
+  if (normalHere) return false;
   try {
-    if (new URLSearchParams(window.location.search).get("confidential") === "1") window.sessionStorage.setItem(FLAG, "1");
-    return window.sessionStorage.getItem(FLAG) === "1";
+    return window.sessionStorage.getItem(NORMAL) !== "1";
   } catch {
-    return false;
+    return true;
   }
+}
+
+export function setNormalMode(on: boolean): void {
+  normalHere = on;
+  try {
+    if (on) window.sessionStorage.setItem(NORMAL, "1");
+    else window.sessionStorage.removeItem(NORMAL);
+  } catch {
+    /* remembered for this page only */
+  }
+  listeners.forEach((f) => f());
+}
+
+export function useConfidential(): boolean {
+  return useSyncExternalStore((f) => (listeners.add(f), () => void listeners.delete(f)), wantsConfidential, () => true);
+}
+
+/** NEAR Intents didn't give a confidential quote. Nothing was sent; the payer decides what to do. */
+export class NoConfidentialQuote extends Error {}
+
+/** Taking money back as ZEC goes the normal way, which is what has run with real money. ?confidential=1 tries the other. */
+export function wantsConfidentialRescue(): boolean {
+  return new URLSearchParams(window.location.search).get("confidential") === "1";
 }
 
 export type SwapStatus = { status?: string; swapDetails?: { destinationChainTxHashes?: { hash: string }[] } };
