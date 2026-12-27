@@ -131,7 +131,7 @@ export const MEASURED = { payments: 6, fastestSeconds: 83, slowestSeconds: 204 }
 export const TESTS = {
   solidity: 58,
   invariants: 5,
-  node: 26,
+  node: 28,
   sdk: 21,
   app: 9,
   fuzzRuns: 512,

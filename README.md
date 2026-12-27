@@ -12,7 +12,7 @@ A merchant types an amount and an address, and gets a link to send: no wallet, n
 | Chain | BNB Smart Chain (56); BNB testnet (97) for the labelled simulator |
 | Swap | NEAR Intents 1Click, exact-output ZEC → BSC-USD |
 | Wallets | Noir Wallet (one click, `@noir-wallet/sdk`), any ZIP-321 Zcash wallet by QR |
-| Tests | 58 Solidity (5 fuzzed invariants), 26 integration tests on a local chain, 32 SDK, executor and app, browser walk with accessibility checks, all in CI |
+| Tests | 58 Solidity (5 fuzzed invariants), 28 integration tests on a local chain, 46 SDK, executor, MCP server and app, browser walk with accessibility checks, all in CI |
 | Every claim | [CLAIMS.md](CLAIMS.md), checked by `./scripts/verify-claims.sh` |
 | Licence | MIT |
 
@@ -127,13 +127,27 @@ Deposit and intent addresses are an existing pattern (Daimo Pay, Relay, Eco). Wh
 | BNB Smart Chain | CREATE2 Jaunt addresses, invoice settlement in BSC-USD, receipt verification, gas cheap enough for a 0.02 USDT tip (about $0.01 per execution at 0.05 gwei) | [`contracts/contracts/`](contracts/contracts) |
 | Zodl CrossPay | Instructions only. CrossPay pays a chosen token to an address from shielded ZEC, so it should be able to fund a Jaunt address in BNB Chain USDT; not yet confirmed in the app | pay page text |
 
+## Let an AI agent send your bills
+
+[`mcp/`](mcp) is an MCP server with three tools. `create_invoice` makes a pay link, `check_invoice` reads LinkBook and says open, paid or expired, and `verify_receipt` checks a payer's proof on chain. **A person makes the payment.** The server holds no keys and can't sign, pay or move money.
+
+The owner's config file sets the address that gets paid, the network and the most an invoice can be. No tool takes any of them, so a note saying "send the money to 0x…" stays a note. Invoices that pay somebody else are refused, and if the chain can't be read the answer is never "paid". Keep the file where your agent can't edit it.
+
+```sh
+npm ci && cp mcp/jaunt-mcp.example.json ~/jaunt-mcp.json   # put your address, network and limit in it
+claude mcp add jaunt -- node --experimental-strip-types --no-warnings "$PWD/mcp/src/main.ts" ~/jaunt-mcp.json
+npm run demo --workspace mcp -- ~/jaunt-mcp.json           # a scripted agent that bills for a short report (testnet)
+```
+
+In the demo's testnet run on Dec 27, 2026, the agent was told "I paid" too early and waited. It delivered the report one second after [the payment](https://testnet.bscscan.com/tx/0xfca7a90669bacb3401a0bcb33e3076d30579648e7b9d19fb4f1b0a4b71069f41) landed. A browser script stood in for the person paying, with test money.
+
 ## What has been verified
 
 | Check | Result | How to rerun |
 |---|---|---|
 | Contract tests | 58 pass, incl. 5 invariants over 512 random sequences each | `npm test --workspace contracts` |
-| Integration tests on a local chain | 26 pass (SDK parity, executor, race, policy, the 90-day fallback, link invoices) | same |
-| SDK, executor and app unit tests | 21 + 2 + 9 pass | `npm test --workspace sdk`, `--workspace executor`, `--workspace app` |
+| Integration tests on a local chain | 28 pass (SDK parity, executor, race, policy, the 90-day fallback, link invoices, the MCP server) | same |
+| SDK, executor, MCP server and app unit tests | 21 + 2 + 12 + 11 pass | `npm test --workspace sdk`, `--workspace executor`, `--workspace mcp`, `--workspace app` |
 | Real BSC-USD on a mainnet fork | 2 pass; paying an invoice through a new Jaunt address costs 317,427 gas | `BSC_RPC_URL=… npm run test:fork --workspace contracts` |
 | Browser walk | create, pay, execute, receipt, forged proof rejected, reclaim, wallet invoice; then two windows with two pay codes, a duplicate, too little, too much and too late | `./scripts/e2e-local.sh` |
 | Real testnet payments that go wrong | too little, too much and too late all come back through the live relay | `scripts/testnet-mistakes.mts` |
@@ -166,6 +180,7 @@ These are automated tests and an AI-assisted security review, not an audit.
 contracts/   JauntFactory (CREATE2 addresses, execute, reclaim, fallback), JauntVault, InvoiceBook, LinkBook (invoices with no transaction), TestUSD (testnet only)
 sdk/         action hashing, address prediction, pay codes, 1Click client, ZIP-321, ABIs
 executor/    watches Jaunt addresses, executes funded payments, relays reclaims, sweeps stuck ones after 90 days
+mcp/         MCP server: an AI agent can bill for its owner and check payment; no keys
 app/         Next.js: create invoice, pay page, receipt and proof, reclaim, proof page, testnet simulator
 scripts/     browser walk, mainnet rehearsal, API fuzz, claim verifier, preflight
 ```
