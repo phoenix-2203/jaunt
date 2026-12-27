@@ -43,7 +43,8 @@ The script runs the tests named below (listed in `scripts/claims.json`) and fail
 | F9 | Real shielded ZEC has paid a real BNB Smart Chain invoice in USDT, and every leg can be checked. | `npm run verify:mainnet`: Zcash transaction with no transparent inputs, NEAR Intents status, delivery of the full 2.02 USDT to the one-time address, and the invoice paid from it (invoice #0, Dec 26, 2026) |
 | F10 | On mainnet, a duplicate payment was taken back as shielded ZEC by a payer who needed no BNB. | `npm run verify:mainnet`, "the second takes the money back" (invoice #4, Dec 26, 2026) |
 | F11 | On mainnet, a stranger who ran Jaunt's transactions first got the 0.02 tip and nothing else. | `npm run verify:mainnet` (invoices #1 and #4, and the reclaim, were run by contract `0x6168f573415c22cFBEEE09e1182449FEAd6883A9`) |
-| F14 | A real payment went through a confidential swap: NEAR Intents' public status says nothing about it, while the deposit and payout stay public. | `npm run verify:mainnet` (invoice #3, Dec 27, 2026). That this deposit led to this payout is the builder's word: a confidential swap can't be checked from outside |
+| F14 | A real payment went through a confidential swap: NEAR Intents' public status says nothing about it, while the deposit and payout stay public. | `npm run verify:mainnet` (invoices #3 and #Z8UM-GTKB, Dec 27, 2026). That this deposit led to this payout is the builder's word: a confidential swap can't be checked from outside |
+| F16 | A payer is never moved to a normal swap without choosing it. | `./scripts/e2e-rehearsal.sh`: with no partner key, nothing is sent until the payer picks normal mode |
 | F15 | On mainnet, an invoice made with no transaction was paid with real ZEC, and that payment is what put it on chain. | `npm run verify:mainnet` (invoice #Z8UM-GTKB, Dec 27, 2026) |
 | F12 | Two windows of one browser can each make a pay code for the same invoice, and neither is lost. The receipt page finds the code that paid, and the reclaim page the one holding money. | `app/test/codestore.test.ts`; `scripts/e2e_mistakes.py` in `./scripts/e2e-local.sh` |
 | F13 | A payment that is too small, too large or too late comes back with the pay code; an invoice is only ever paid its exact amount. | `scripts/e2e_mistakes.py` on a local chain; `scripts/testnet-mistakes.mts` through the live relay on testnet (Dec 26, 2026). Not yet tried with real money |
@@ -56,7 +57,7 @@ The script runs the tests named below (listed in `scripts/claims.json`) and fail
 |---|---|
 | "Pays a BNB Chain invoice from shielded ZEC without revealing which Zcash wallet paid." | The ZEC leaves the shielded pool, BNB Chain only sees NEAR Intents funding a one-time address, and the refund address 1Click publishes is one-time too. Not true for a payer who enters their own refund address. |
 | "The merchant is paid in the open." | The invoice and payment are public by design. |
-| "Timing and amount can be matched, and anyone can look up which Jaunt address a NEAR Intents deposit paid." | Stated on the proof page. The deposit address is transparent (`t1…`, checked Dec 19, 2026) and 1Click's status endpoint is public. |
+| "Timing and amount can be matched. In confidential mode strangers can't look up which Jaunt address a NEAR Intents deposit paid; in normal mode anyone can." | Stated on the proof page. The deposit address is transparent (`t1…`, checked Dec 19, 2026) and 1Click's status endpoint is public. |
 
 | Banned | Why |
 |---|---|
