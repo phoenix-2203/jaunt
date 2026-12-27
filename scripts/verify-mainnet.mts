@@ -27,6 +27,8 @@ type Payment = {
   deliveryTx: Hex;
   /** BNB Chain transaction in which the executor paid the invoice. */
   payTx: Hex;
+  /** Settled as a confidential swap: NEAR Intents tells nobody else about it. */
+  confidential?: boolean;
 };
 /** A second payment for an invoice somebody else had already settled, taken back as ZEC. */
 type Rescue = {
@@ -77,6 +79,12 @@ async function checkZcashDeposit(st: OneClickStatusResponse, depositAddress: str
   const hit = tx.outputs.find((o) => o.recipient === depositAddress);
   check(Boolean(hit) && String(hit!.value) === details.depositedAmount, "the Zcash transaction paid that deposit address exactly what NEAR Intents received", hit ? `${formatUnits(BigInt(hit.value), 8)} ZEC` : "no matching output");
   check(tx.transparentInputs === 0, "the ZEC came from the shielded pool", `${tx.transparentInputs} transparent inputs`);
+}
+
+/** Nobody without the partner key should be able to look a confidential swap up. */
+async function checkConfidential(depositAddress: string) {
+  const answer = await oneClick.status(depositAddress).then((s) => `it answered: ${s.status}`, (e: Error) => e.message);
+  check(/^1Click 404/.test(answer), "a stranger who looks up this deposit address at NEAR Intents finds nothing", answer.slice(0, 80));
 }
 
 /** Reads a transaction from a public Zcash explorer. Warns, rather than fails, when it can't be reached. */
@@ -146,6 +154,16 @@ for (const p of ev.payments) {
   // Legs 1 and 2: NEAR Intents and Zcash.
   if (!p.depositAddress) {
     line("SKIP", "NEAR Intents and Zcash legs", "no deposit address recorded (fork run)");
+    continue;
+  }
+  if (p.confidential) {
+    await checkConfidential(p.depositAddress);
+    const tx = await zcashTransaction(p.zcashTx!);
+    if (tx) {
+      check(tx.outputs.some((o) => o.recipient === p.depositAddress), "the Zcash transaction paid the listed deposit address", p.zcashTx!);
+      check(tx.transparentInputs === 0, "the ZEC came from the shielded pool", `${tx.transparentInputs} transparent inputs`);
+    }
+    line("SKIP", "that this deposit led to this delivery", "a confidential swap can't be checked from outside, which is the point; the link is the builder's word");
     continue;
   }
   const st = await oneClick.status(p.depositAddress);
