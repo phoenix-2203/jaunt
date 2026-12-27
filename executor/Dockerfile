@@ -7,6 +7,7 @@ COPY package.json package-lock.json ./
 COPY sdk/package.json sdk/
 COPY executor/package.json executor/
 COPY contracts/package.json contracts/
+COPY mcp/package.json mcp/
 COPY app/package.json app/
 RUN npm ci --workspace executor --include-workspace-root=false --omit=dev --ignore-scripts && npm cache clean --force
 COPY sdk sdk

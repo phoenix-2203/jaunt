@@ -6,6 +6,7 @@
     "contracts",
     "sdk",
     "executor",
+    "mcp",
     "app"
   ],
   "scripts": {

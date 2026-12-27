@@ -1,0 +1,22 @@
+{
+  "name": "@jaunt/mcp",
+  "version": "0.1.0",
+  "description": "Lets an AI agent send Jaunt invoices for its owner and check on chain whether they were paid. It holds no keys and can't move money.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "src/server.ts",
+  "exports": {
+    ".": "./src/server.ts"
+  },
+  "scripts": {
+    "start": "node --experimental-strip-types --no-warnings src/main.ts",
+    "demo": "node --experimental-strip-types --no-warnings demo/report-agent.ts",
+    "test": "node --test --experimental-strip-types test/*.test.ts"
+  },
+  "dependencies": {
+    "@jaunt/sdk": "0.1.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "viem": "^2.58.14"
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "network": "bsc-testnet",
+  "payee": "PASTE YOUR OWN BNB CHAIN ADDRESS HERE",
+  "max_amount": 50
+}
