@@ -36,6 +36,9 @@ const tokenEnv = process.env.INVOICE_TOKEN ?? (chain.id === 56 ? BSC_USD : "");
 const token = isAddress(tokenEnv) ? (tokenEnv as Address) : undefined;
 const minTip = BigInt(process.env.MIN_RELAY_TIP ?? "10000000000000000");
 
+/** The app forwards everyone's requests from a few addresses and limits each visitor itself, so this only stops floods. */
+const postLimit = Number(process.env.POST_LIMIT ?? 200);
+
 /** Per-IP limit so one visitor can't flood registrations or relays. */
 const hits = new Map<string, number[]>();
 function limited(req: IncomingMessage, max: number, windowMs: number): boolean {
@@ -68,7 +71,7 @@ createServer(async (req, res) => {
   res.setHeader("access-control-allow-headers", "content-type");
   if (req.method === "OPTIONS") return void res.writeHead(204).end();
   try {
-    if (req.method === "POST" && limited(req, 30, 600_000)) {
+    if (req.method === "POST" && limited(req, postLimit, 600_000)) {
       return void res.writeHead(429, { "content-type": "application/json" }).end(json({ error: "too many requests" }));
     }
     if (req.method === "POST" && req.url === "/intents") {
