@@ -1,6 +1,6 @@
 # Privacy
 
-What each party can see when someone pays a Jaunt invoice from shielded ZEC. Checked against the code and live services on Dec 19, 2026.
+What each party can see when someone pays a Jaunt invoice from shielded ZEC. Checked against the code and live services on Dec 27, 2026.
 
 ## On public chains
 
@@ -20,6 +20,7 @@ Timing and amount can also be matched by eye: a ZEC deposit worth about 25 USDT,
 | NEAR Intents (1Click) | The swap, the deposit, the Jaunt address, and the one-time refund address. | The payer's own Zcash address, balance or history. |
 | Jaunt's app server | Page loads, the quote request (invoice id and the two public key addresses), like any website's logs. For an invoice made with no transaction, the page address holds its amount, merchant address and due date. Not the invoice note: it travels after `#` in the link, which browsers never send. | The pay code. It is made and kept in the browser. |
 | Jaunt's executor | The committed action and the public reclaim-key address. Requests reach it through the app, so it doesn't see the payer's IP. | The pay code or anything about the payer. |
+| The executor's record of payments | Which transaction paid each invoice, and when, read from BNB Chain, where it's already public. A receipt opened later asks the app for it, by invoice. | Who asked: the request goes through the app. |
 | This browser | The pay codes and quotes the payer keeps here, and the merchant addresses they have paid with a kept code, so the pay page can say "Paid before". For receipts, the transaction and time an invoice was paid. Receipts are made here and uploaded nowhere. None of it is sent anywhere. | |
 | The merchant | That their invoice was paid, and a valid proof if the payer chooses to give one. | Who paid, unless the payer tells them. |
 
