@@ -19,15 +19,20 @@ export function createBilling(cfg: Config, client: PublicClient = createPublicCl
 
   /** Reads settled state, so a payment can't be undone after the agent has delivered. */
   async function read<T>(fn: () => Promise<T>): Promise<T> {
-    try {
-      if (!rightChain) {
-        if ((await client.getChainId()) !== n.id) throw new Error("wrong network");
-        rightChain = true;
+    // Public nodes hiccup, so a failed read gets two more tries. After that the answer is "unknown", never "paid".
+    for (let tries = 0; tries < 3; tries++) {
+      if (tries) await new Promise((r) => setTimeout(r, 500 * tries));
+      try {
+        if (!rightChain) {
+          if ((await client.getChainId()) !== n.id) break;
+          rightChain = true;
+        }
+        return await fn();
+      } catch {
+        /* try again */
       }
-      return await fn();
-    } catch {
-      throw new Refused(`${n.label} couldn't be read just now, so the payment status is unknown. Treat it as not paid and try again.`);
     }
+    throw new Refused(`${n.label} couldn't be read just now, so the payment status is unknown. Treat it as not paid and try again.`);
   }
 
   /** Only this site's links, on the owner's network, that pay the owner. */
