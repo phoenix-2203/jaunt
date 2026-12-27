@@ -12,7 +12,7 @@ A merchant creates an invoice on BNB Chain and sends a link. The payer opens it,
 | Chain | BNB Smart Chain (56); BNB testnet (97) for the labelled simulator |
 | Swap | NEAR Intents 1Click, exact-output ZEC → BSC-USD |
 | Wallets | Noir Wallet (one click, `@noir-wallet/sdk`), any ZIP-321 Zcash wallet by QR |
-| Tests | 48 Solidity (5 fuzzed invariants), 19 integration tests on a local chain, 27 SDK, executor and app, browser walk with accessibility checks, all in CI |
+| Tests | 58 Solidity (5 fuzzed invariants), 26 integration tests on a local chain, 32 SDK, executor and app, browser walk with accessibility checks, all in CI |
 | Every claim | [CLAIMS.md](CLAIMS.md), checked by `./scripts/verify-claims.sh` |
 | Licence | MIT |
 
@@ -132,7 +132,7 @@ Deposit and intent addresses are an existing pattern (Daimo Pay, Relay, Eco). Wh
 
 | Check | Result | How to rerun |
 |---|---|---|
-| Contract tests | 48 pass, incl. 5 invariants over 512 random sequences each | `npm test --workspace contracts` |
+| Contract tests | 58 pass, incl. 5 invariants over 512 random sequences each | `npm test --workspace contracts` |
 | Integration tests on a local chain | 19 pass (SDK parity, executor, race, policy, the 90-day fallback) | same |
 | SDK, executor and app unit tests | 16 + 2 + 9 pass | `npm test --workspace sdk`, `--workspace executor`, `--workspace app` |
 | Real BSC-USD on a mainnet fork | 2 pass; paying an invoice through a new Jaunt address costs 317,427 gas | `BSC_RPC_URL=… npm run test:fork --workspace contracts` |
@@ -156,15 +156,15 @@ These are automated tests and an AI-assisted security review, not an audit.
 - The swap's timing and amount are public and can be matched (see above).
 - Taking money back as ZEC costs about $0.26 plus the swap's spread, and 1Click's minimum is about 1.08 USDT (quotes checked Dec 26, 2026). It ran with real money on Dec 26, 2026: 1.52 USDT became 0.00159923 ZEC (see [the numbers](#when-a-payment-goes-wrong)).
 - A refund to the one-time Zcash address is recovered by restoring its 24 words in a Zcash wallet. The address is checked against the library Zcash wallets use (`zcash_keys`); a real refund hasn't been restored yet.
-- 1Click's confidential mode would also hide the swap itself. It needs a partner key Jaunt doesn't have.
-- Merchant identity isn't verified. The pay page shows the payee address and tells payers to confirm it with whoever sent the link.
+- 1Click's confidential mode would also hide the swap itself. Jaunt has a key and its quotes check out, but no real payment has used it yet, so it's off by default.
+- Merchant identity isn't verified. The pay page shows the payee address and tells payers to make sure the link came from the person they're paying. An address this browser has paid before gets a tick.
 - Credit swept to a merchant 90 days after the due date has no on-chain receipt check; the payer signs with the receipt key and the merchant checks the `FallbackCredit` event.
 - A pay code kept in the browser can be read by anyone with that device. Keeping it there is optional.
 
 ## Architecture
 
 ```
-contracts/   JauntFactory (CREATE2 addresses, execute, reclaim, fallback), JauntVault, InvoiceBook, TestUSD (testnet only)
+contracts/   JauntFactory (CREATE2 addresses, execute, reclaim, fallback), JauntVault, InvoiceBook, LinkBook (invoices with no transaction, testnet so far), TestUSD (testnet only)
 sdk/         action hashing, address prediction, pay codes, 1Click client, ZIP-321, ABIs
 executor/    watches Jaunt addresses, executes funded payments, relays reclaims, sweeps stuck ones after 90 days
 app/         Next.js: create invoice, pay page, receipt and proof, reclaim, proof page, testnet simulator
@@ -192,6 +192,7 @@ To deploy and run it yourself on BNB testnet or mainnet, follow [docs/DEPLOY.md]
 |---|---|
 | Contracts, SDK, executor, app | Built, tested, in CI |
 | BNB testnet contracts | **Live** (Dec 20, 2026): [JauntFactory](https://testnet.bscscan.com/address/0x29Fb927cb37689d3A28765fD656F152c96a5AFa0), [InvoiceBook](https://testnet.bscscan.com/address/0x1983b2FC083B3991E6AdF269adbC8b3C7CEd5CBF), [TestUSD](https://testnet.bscscan.com/address/0x885bdD9950805CB24e858319c6adAC0b6d07cb9f). Source verified on Sourcify, exact match ([factory](https://sourcify.dev/server/repo-ui/97/0x29Fb927cb37689d3A28765fD656F152c96a5AFa0), [book](https://sourcify.dev/server/repo-ui/97/0x1983b2FC083B3991E6AdF269adbC8b3C7CEd5CBF), [token](https://sourcify.dev/server/repo-ui/97/0x885bdD9950805CB24e858319c6adAC0b6d07cb9f)). Preflight passes: the factory's code matches this repo's production build |
+| Invoices with no transaction | **On testnet** (Dec 27, 2026), not on mainnet yet: [LinkBook](https://testnet.bscscan.com/address/0x44FAdB680A6f5FA735dEdC0e702DB7eebD0e4FEE), [source verified](https://sourcify.dev/server/repo-ui/97/0x44FAdB680A6f5FA735dEdC0e702DB7eebD0e4FEE). The invoice is a link: nothing to sign, no gas, and nothing on chain until it's paid. A link invoice was [paid](https://testnet.bscscan.com/tx/0x1b432c88f7a07ee127648ecc264314374101ce45e45e7639aa5ba9f7747d4ab7) in one transaction (313,718 gas), and a second payment of it was [taken back](https://testnet.bscscan.com/tx/0x4f092785ac8b0f93ef3f650a503bdcaeca682d318074569c616cdf8463a701e4). The factory and vaults are unchanged |
 | Testnet end-to-end run | **Done**: invoice [created](https://testnet.bscscan.com/tx/0xce77881c59f7036367a9a789a3d4559c9607c14f4da5cbf9c44575c69ae5da2b), Jaunt address [funded](https://testnet.bscscan.com/tx/0x0fc79c2993a677107f5a443219d7608da3cb1ab930bb832711e738b4ca2e5eef) (simulator in place of NEAR Intents), invoice [paid by the executor](https://testnet.bscscan.com/tx/0x0181d233003b4f05f049c9435945d61a536ffef70c4012b4b9a1afa5f175f9f4), receipt proven on chain, a second payer [reclaimed through the relay](https://testnet.bscscan.com/tx/0x9dac5baefd946f965af0c9e4389a8cb3bdcf012e6ca032712f675750f22db9f8). Rerun: `scripts/testnet-smoke.mts` |
 | Hosted testnet demo | **Live**: [jauntpay.vercel.app](https://jauntpay.vercel.app), with the executor on its own server. Walked end to end in a browser on Dec 20, 2026: [swap simulated](https://testnet.bscscan.com/tx/0xe9fa76817655f57684a2fbfa49a010135e8c93dd9cdc432fde3eb4cb04665e81), invoice #2 paid by the executor, receipt proof valid, tampered proof rejected |
 | BNB Smart Chain mainnet contracts | **Live** (Dec 26, 2026): [JauntFactory](https://bscscan.com/address/0x8914a780af469CbA642584FA70641474C4e24526), [InvoiceBook](https://bscscan.com/address/0xd5b568f29b84069B6A7AAEAD12b95db4D2340A65). Same code as testnet. Source verified on Sourcify, exact match ([factory](https://sourcify.dev/server/repo-ui/56/0x8914a780af469CbA642584FA70641474C4e24526), [invoice book](https://sourcify.dev/server/repo-ui/56/0xd5b568f29b84069B6A7AAEAD12b95db4D2340A65)) |
@@ -205,7 +206,9 @@ To deploy and run it yourself on BNB testnet or mainnet, follow [docs/DEPLOY.md]
 - A late payment taken back with real money.
 - A real payment from someone other than the builder.
 - Merchant notifications when an invoice is paid.
-- 1Click's confidential mode, once Jaunt has a partner key.
+- Invoices with no transaction on mainnet, after the testnet run.
+- 1Click's confidential mode for every payment, once it has been tried with real money.
+- Invoices that show who sent them, from an account the payer already knows.
 - Invoices in more BNB Chain stablecoins.
 - An outside audit, before suggesting anything beyond small amounts.
 
