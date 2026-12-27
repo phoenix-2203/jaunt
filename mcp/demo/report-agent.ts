@@ -23,7 +23,7 @@ await mcp.connect(new StdioClientTransport({ command: process.execPath, args: ["
 async function call(name: string, args: Record<string, unknown>) {
   const r = await mcp.callTool({ name, arguments: args });
   if (r.isError) throw new Error((r.content as { text: string }[])[0].text);
-  return r.structuredContent as Record<string, string>;
+  return r.structuredContent as Record<string, string> & { already_reported?: boolean };
 }
 
 /** The goods: live prices from NEAR Intents for paying dollar bills in ZEC. Dry quotes, so nothing moves. */
@@ -41,11 +41,12 @@ async function writeReport(): Promise<string> {
 }
 
 const PRICE = 2;
+const NOTE = "Report: the cost of paying in ZEC";
 // Written before anyone is billed, so a customer who pays always gets it.
 const report = await writeReport();
 say("agent", `I can write you a short report on what it costs to pay a bill in ZEC right now. It's ${PRICE} ${cfg.network.symbol}.`);
 say("customer", "OK, send me the bill.");
-const bill = await call("create_invoice", { amount: PRICE, note: "Report: the cost of paying in ZEC", due_days: 1 });
+const bill = await call("create_invoice", { amount: PRICE, note: NOTE, due_days: 1 });
 say("agent", `Here's invoice ${bill.invoice} for ${bill.amount}. Open it and pay from your own wallet:`);
 console.log(`\n${bill.link}\n`);
 
@@ -54,7 +55,9 @@ say("customer", "I paid. Send it now please.");
 let told = false;
 const check = async () => {
   try {
-    return (await call("check_invoice", { link: bill.link })).status;
+    const r = await call("check_invoice", { link: bill.link });
+    // The bill for this job, not reported before. Anything else isn't this customer paying for this report.
+    return r.status === "paid" && (r.note !== NOTE || r.already_reported) ? "open" : r.status;
   } catch (e) {
     if (!told) say("agent", `(${(e as Error).message})`);
     told = true;

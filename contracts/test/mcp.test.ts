@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import { network } from "hardhat";
 import { getAddress, keccak256, parseUnits, stringToHex, type PublicClient } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { decodeLinkRef, linkInvoiceId, newPayKeys, receiptFor, receiptProofInnerHash } from "@jaunt/sdk";
-import { createBilling, NETWORKS, parseConfig } from "@jaunt/mcp";
+import { decodeLinkRef, encodeLinkRef, linkInvoiceId, linkMemo, newLinkSecret, newPayKeys, receiptFor, receiptProofInnerHash } from "@jaunt/sdk";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { createBilling, NETWORKS, openLedger, parseConfig } from "@jaunt/mcp";
 
 describe("the MCP server's billing against a real LinkBook", async () => {
   const { viem, networkHelpers } = await network.create();
@@ -19,7 +21,7 @@ describe("the MCP server's billing against a real LinkBook", async () => {
     payee: getAddress(owner.account.address),
     network: { ...NETWORKS["bsc-testnet"], id, token: getAddress(usd.address), linkBook: getAddress(book.address) },
   };
-  const billing = createBilling(cfg, client as unknown as PublicClient);
+  const billing = createBilling(cfg, openLedger(`${mkdtempSync(`${tmpdir()}/jaunt-list-`)}/invoices.jsonl`), client as unknown as PublicClient);
   const termsOf = (link: string) => decodeLinkRef(BigInt(id), cfg.network.linkBook, cfg.network.token, new URL(link).pathname.split("/")[3])!;
 
   it("open until it's really paid, then paid, and the payer's proof checks out", async () => {
@@ -44,6 +46,18 @@ describe("the MCP server's billing against a real LinkBook", async () => {
     assert.deepEqual([ok.valid, ok.check_phrase], [true, "blue kite"]);
     assert.equal((await billing.verifyReceipt({ link: await proof("blue kite", newPayKeys().receiptPrivateKey) })).valid, false, "somebody who didn't pay");
     assert.equal((await billing.verifyReceipt({ link: (await proof("blue kite")).replace("blue%20kite", "red%20kite") })).valid, false, "another phrase");
+  });
+
+  it("billed 50, paid their own 1: really paid on chain, and still refused", async () => {
+    const { link } = billing.createInvoice({ amount: 50, note: "Website", due_days: 1 });
+    const { timestamp } = await client.getBlock();
+    const own = { token: cfg.network.token, payee: cfg.payee, amount: parseUnits("1", 18), expiry: timestamp + 86_400n, memo: linkMemo(newLinkSecret(), "Website") };
+    await usd.write.mint([payer.account.address, own.amount]);
+    await usd.write.approve([book.address, own.amount]);
+    await book.write.pay([own, receiptFor(linkInvoiceId(BigInt(id), cfg.network.linkBook, own), newPayKeys().receiptKey)]);
+    const theirs = link.split("#")[0].replace(/[^/]+$/, encodeLinkRef(BigInt(id), cfg.network.linkBook, own));
+    await assert.rejects(billing.checkInvoice({ link: theirs }), /didn't make that invoice/);
+    assert.equal((await billing.checkInvoice({ link })).status, "open");
   });
 
   it("an unpaid invoice expires", async () => {
