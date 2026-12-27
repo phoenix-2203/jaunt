@@ -63,6 +63,12 @@ with sync_playwright() as p:
     pg.get_by_role("link", name="Open my receipt").click()
     expect(pg.get_by_text("Paid with this pay code")).to_be_visible(timeout=20000)
     pg.get_by_label("Check phrase from the merchant").fill("order 118, Dec 18")
+    # Receipts are made in the browser, as a PDF and as a picture.
+    for button, start in (("Download PDF", b"%PDF-1.4"), ("Download image", b"\x89PNG")):
+        with pg.expect_download(timeout=30000) as got: pg.get_by_role("button", name=button).click()
+        made = got.value.path().read_bytes()
+        assert made.startswith(start) and len(made) > 20000, (button, len(made))
+        if start == b"%PDF-1.4": assert b"(Logo design, invoice 118) Tj" in made and b"(TESTNET RECEIPT." in made, "the PDF has the note and says it's testnet"
     pg.get_by_role("button", name="Make a proof link").click()
     pg.get_by_role("link", name="Open it").click()
     expect(pg.get_by_text("Valid", exact=True)).to_be_visible(timeout=20000)
