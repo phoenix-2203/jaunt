@@ -32,7 +32,7 @@ export async function POST(req: Request) {
     const hold = planHold({ factory: c.factory, codeHash, token: c.token, reclaimKey: keys.reclaimKey }).vault;
     const vault = b.from === "hold" ? hold : planInvoicePayment({ factory: c.factory, codeHash, invoice, keys }).vault;
     const balance = await publicClient(c).readContract({ address: c.token, abi: erc20Abi, functionName: "balanceOf", args: [vault] });
-    if (balance <= RELAY_TIP) return bad("There isn't enough at this address to reclaim.", 409);
+    if (balance <= RELAY_TIP) return bad("There isn't enough at this address to take back.", 409);
     const signed = await quoteSwap(
       bscToZecQuoteBody({ amountIn: balance - RELAY_TIP, zcashAddress, refundTo: hold, deadline: new Date(Date.now() + 60 * 60_000) }),
       b.confidential === "true",

@@ -75,7 +75,7 @@ export default function ProofPage() {
             <div>
               <dt>Taken back</dt>
               <dd>
-                <a href={`${CHAINS[56].explorer}/tx/${RESCUE.reclaim}`}>Signed reclaim</a>, then <a href={`${ZCASH_TX}${RESCUE.backZec}`}>0.00159923 ZEC returned</a> to the shielded pool
+                <a href={`${CHAINS[56].explorer}/tx/${RESCUE.reclaim}`}>Signed take-back</a>, then <a href={`${ZCASH_TX}${RESCUE.backZec}`}>0.00159923 ZEC returned</a> to the shielded pool
               </dd>
             </div>
             <div>
@@ -84,7 +84,7 @@ export default function ProofPage() {
             </div>
           </dl>
           <p className="muted small">
-            Both payments were made by the builder. The reclaim was run by a bot that copied the relay's transaction to earn the 0.02 fee; it could only send the money where the pay code had signed.
+            Both payments were made by the builder. The take-back was run by a bot that copied the relay's transaction to earn the 0.02 fee; it could only send the money where the pay code had signed.
           </p>
         </section>
 
@@ -160,13 +160,13 @@ export default function ProofPage() {
         <section className="card">
           <h2>Tests</h2>
           <p>
-            {TESTS.solidity} Solidity tests, including {TESTS.invariants} invariants fuzzed over {TESTS.fuzzRuns} random sequences of payments, reclaims and sweeps (money is
+            {TESTS.solidity} Solidity tests, including {TESTS.invariants} invariants fuzzed over {TESTS.fuzzRuns} random sequences of payments, take-backs and sweeps (money is
             never created or lost, never pooled, and no invoice is paid twice). {TESTS.node} tests run the SDK and the executor against deployed contracts, {TESTS.sdk} more test
             the SDK alone, {TESTS.app} check that this site never loses a pay code, and a fork test runs on real BSC-USD.
           </p>
           <p className="code mono">{TESTS.command}</p>
           <p>
-            The whole flow in a headless browser on a local chain: create, pay, execute, prove a receipt, reject a forged proof, reclaim with no BNB, create with a wallet, pay twice from two windows, pay too little, too much and too late,
+            The whole flow in a headless browser on a local chain: create, pay, execute, prove a receipt, reject a forged proof, take it back with no BNB, create with a wallet, pay twice from two windows, pay too little, too much and too late,
             then more than {TESTS.axeChecks.toLocaleString("en-US")} accessibility checks and malformed input against every endpoint:
           </p>
           <p className="code mono">{TESTS.e2e}</p>

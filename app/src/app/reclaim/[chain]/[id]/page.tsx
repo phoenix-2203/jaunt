@@ -4,7 +4,7 @@ import { chainFromParam } from "@/lib/chains";
 import { isInvoiceRef } from "@/lib/invoice";
 import { Reclaim } from "./Reclaim";
 
-export const metadata: Metadata = { title: "Reclaim a payment", robots: { index: false } };
+export const metadata: Metadata = { title: "Take a payment back", robots: { index: false } };
 
 export default async function ReclaimPage({ params }: { params: Promise<{ chain: string; id: string }> }) {
   const { chain, id } = await params;

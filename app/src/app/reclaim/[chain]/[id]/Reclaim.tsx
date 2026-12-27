@@ -166,9 +166,11 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ chainId, action: plan.action, reclaimKey: keys.reclaimKey, next, sig }, (_, v) => (typeof v === "bigint" ? v.toString() : v)),
     }).catch(() => undefined);
-    if (!r) return refused("The relay didn't answer.");
+    // `refused` has just asked the chain, so the money really is still there.
+    const still = "It didn't go through, and the money is still here. Try again.";
+    if (!r) return refused(still);
     const b = await r.json().catch(() => ({}));
-    if (!r.ok) return refused(b.error ?? "The relay refused the reclaim.");
+    if (!r.ok) return refused(still);
     return b.hash as string;
   }
 
@@ -243,7 +245,7 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
   return (
     <div className="stack">
       <section className="card">
-        <p className="eyebrow">Reclaim · invoice {invoiceName(invoiceId)} on {c.label}</p>
+        <p className="eyebrow">Take it back · invoice {invoiceName(invoiceId)} on {c.label}</p>
         <dl className="rows">
           <div>
             <dt>{from === "hold" ? "Hold address" : "Jaunt address"}</dt>
@@ -264,7 +266,7 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
 
       {result?.hash !== undefined && (
         <p className="notice">
-          {result.sent ? `Sent back. ${fmtAmount(result.sent.amount, c.tokenDecimals)} ${c.tokenSymbol} went to ${short(result.sent.to)}.` : swap && c.live ? "Sent to NEAR Intents to become ZEC." : "Sent back."}{" "}
+          {result.sent ? `Taken back. ${fmtAmount(result.sent.amount, c.tokenDecimals)} ${c.tokenSymbol} went to ${short(result.sent.to)}.` : swap && c.live ? "Sent to NEAR Intents to become ZEC." : "Taken back."}{" "}
           {result.hash && <a href={`${c.explorer}/tx/${result.hash}`} target="_blank" rel="noreferrer" className="mono">{short(result.hash, 10)}</a>}
           {!c.live && " With real money, this comes back as private ZEC."}
         </p>
@@ -287,10 +289,10 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
         </p>
       )}
       {balance === 0n ? (
-        result?.hash === undefined && <p className="notice">There's nothing to reclaim at this address.</p>
+        result?.hash === undefined && <p className="notice">There's nothing to take back at this address.</p>
       ) : (
         <section className="card">
-          <h2>{wantsBnb ? "Send it back to you" : "Take it back as private ZEC"}</h2>
+          <h2>{wantsBnb ? `Take it back as ${c.tokenSymbol}` : "Take it back as private ZEC"}</h2>
           <p className="notice">
             {from === "hold"
               ? "Only your pay code can move this money. There's no deadline."
@@ -313,7 +315,7 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
               </label>
               <div className="inline">
                 <button className="btn primary" disabled={busy || !canRelay} onClick={reclaim}>
-                  {busy ? "Signing and relaying…" : "Reclaim"}
+                  {busy ? "Taking it back…" : "Take it back"}
                 </button>
                 {/* Test money only: this key is thrown away, so on mainnet it would lose the money. */}
                 {!c.live && !to && (
@@ -346,7 +348,7 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
                 </button>
                 {zec && (
                   <button className="btn primary" disabled={busy || !canRelay} onClick={reclaimZec}>
-                    {busy ? "Signing and relaying…" : "Send it back as ZEC"}
+                    {busy ? "Taking it back…" : "Take it back as ZEC"}
                   </button>
                 )}
               </div>
@@ -355,7 +357,7 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
           {c.live && (
             <p className="small">
               <button className="linklike" type="button" onClick={() => setWantsBnb(!wantsBnb)}>
-                {wantsBnb ? "Take it back as private ZEC instead" : "Send it to a BNB Chain address instead"}
+                {wantsBnb ? "Take it back as private ZEC instead" : `Take it back as ${c.tokenSymbol} on BNB Chain instead`}
               </button>
             </p>
           )}

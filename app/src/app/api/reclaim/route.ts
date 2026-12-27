@@ -19,6 +19,6 @@ export async function POST(req: Request) {
   }).catch(() => undefined);
   if (!r) return bad("The relay didn't answer.", 502);
   const body = (await r.json().catch(() => ({}))) as { hash?: string; error?: string };
-  if (!r.ok) return bad(body.error ?? "The relay refused the reclaim.", 422);
+  if (!r.ok) return bad(body.error ?? "The relay didn't accept it, so nothing has moved. Try again.", 422);
   return json({ hash: body.hash });
 }
