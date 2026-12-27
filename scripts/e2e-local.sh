@@ -27,14 +27,16 @@ rm -rf contracts/ignition/deployments/local-e2e
 (cd contracts && echo y | BSC_TESTNET_RPC_URL=http://127.0.0.1:8545 DEPLOYER_PRIVATE_KEY=$K0 \
   npx hardhat ignition deploy ignition/modules/JauntTestnet.ts --network bscTestnet --deployment-id local-e2e >"$LOGS/deploy.log" 2>&1)
 addr() { node -e "console.log(require('./contracts/ignition/deployments/local-e2e/deployed_addresses.json')['$1'])"; }
-FACTORY=$(addr 'Jaunt#JauntFactory'); BOOK=$(addr 'Jaunt#InvoiceBook'); TOKEN=$(addr 'JauntTestnet#TestUSD')
+(cd contracts && echo y | BSC_TESTNET_RPC_URL=http://127.0.0.1:8545 DEPLOYER_PRIVATE_KEY=$K0 \
+  npx hardhat ignition deploy ignition/modules/LinkBook.ts --network bscTestnet --deployment-id local-e2e >>"$LOGS/deploy.log" 2>&1)
+FACTORY=$(addr 'Jaunt#JauntFactory'); BOOK=$(addr 'Jaunt#InvoiceBook'); TOKEN=$(addr 'JauntTestnet#TestUSD'); LINK_BOOK=$(addr 'LinkBook#LinkBook')
 echo "factory $FACTORY  book $BOOK  token $TOKEN"
 
-(cd executor && INVOICE_BOOK=$BOOK CHAIN_ID=97 RPC_URL=http://127.0.0.1:8545 EXECUTOR_PRIVATE_KEY=$K1 FACTORY_ADDRESS=$FACTORY PORT=8787 POLL_MS=2000 \
+(cd executor && INVOICE_BOOK=$BOOK LINK_BOOK=$LINK_BOOK INVOICE_TOKEN=$TOKEN CHAIN_ID=97 RPC_URL=http://127.0.0.1:8545 EXECUTOR_PRIVATE_KEY=$K1 FACTORY_ADDRESS=$FACTORY PORT=8787 POLL_MS=2000 \
   STORE_PATH="$LOGS/intents.json" node --experimental-strip-types src/server.ts >"$LOGS/executor.log" 2>&1) & pids+=($!)
 wait_for http://127.0.0.1:8787/health
 
-(cd app && export NEXT_PUBLIC_BSC_FACTORY= NEXT_PUBLIC_BSC_BOOK= NEXT_PUBLIC_BSC_EXECUTOR_URL= NEXT_PUBLIC_BSC_TESTNET_RPC_URL=http://127.0.0.1:8545 NEXT_PUBLIC_BSC_TESTNET_FACTORY=$FACTORY NEXT_PUBLIC_BSC_TESTNET_BOOK=$BOOK \
+(cd app && export NEXT_PUBLIC_BSC_FACTORY= NEXT_PUBLIC_BSC_BOOK= NEXT_PUBLIC_BSC_EXECUTOR_URL= NEXT_PUBLIC_BSC_TESTNET_RPC_URL=http://127.0.0.1:8545 NEXT_PUBLIC_BSC_TESTNET_FACTORY=$FACTORY NEXT_PUBLIC_BSC_TESTNET_BOOK=$BOOK NEXT_PUBLIC_BSC_TESTNET_LINK_BOOK=$LINK_BOOK NEXT_PUBLIC_BSC_LINK_BOOK= \
   NEXT_PUBLIC_BSC_TESTNET_TOKEN=$TOKEN NEXT_PUBLIC_BSC_TESTNET_EXECUTOR_URL=http://127.0.0.1:8787 SIMULATOR_PRIVATE_KEY=$K2
   if [ "${E2E_PROD:-}" = 1 ]; then npx next build >"$LOGS/build.log" 2>&1 && exec npx next start -p 3100 >"$LOGS/app.log" 2>&1
   else exec npx next dev -p 3100 >"$LOGS/app.log" 2>&1; fi) & pids+=($!)
@@ -42,4 +44,5 @@ wait_for http://127.0.0.1:3100/app
 
 APP_URL=http://localhost:3100 SHOTS_DIR="$LOGS/shots" TOKEN=$TOKEN python3 scripts/e2e_walk.py
 APP_URL=http://localhost:3100 SHOTS_DIR="$LOGS/shots" TOKEN=$TOKEN BOOK=$BOOK python3 scripts/e2e_mistakes.py
+APP_URL=http://localhost:3100 SHOTS_DIR="$LOGS/shots" TOKEN=$TOKEN BOOK=$BOOK LINK_BOOK=$LINK_BOOK python3 scripts/e2e_mistakes.py
 APP_URL=http://localhost:3100 python3 scripts/api_fuzz.py

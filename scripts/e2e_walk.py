@@ -24,9 +24,9 @@ with sync_playwright() as p:
     assert h.get("referrer-policy") == "no-referrer", "missing Referrer-Policy"
     pg.get_by_label("Note for the payer").fill("Logo design, invoice 118")
     pg.get_by_role("button", name="Create a demo invoice").click()
-    expect(pg.get_by_text(re.compile(r"Invoice #\d+ is live"))).to_be_visible(timeout=60000)
+    expect(pg.get_by_text(re.compile(r"Invoice #[2-9A-Z]{4}-[2-9A-Z]{4} is ready"))).to_be_visible(timeout=60000)
     pg.screenshot(path=f"{SHOTS}/1-created.png", full_page=True)
-    link = pg.get_by_label("Pay link").inner_text() if pg.get_by_label("Pay link").count() else ""
+    link = pg.get_by_label("Pay link", exact=True).inner_text()
     pg.get_by_role("link", name="Open pay page").click()
     assert "#n=" in pg.url and "?n=" not in pg.url, f"note must ride in the fragment: {pg.url}"
     expect(pg.get_by_text("matches the invoice")).to_be_visible(timeout=20000)
@@ -45,6 +45,20 @@ with sync_playwright() as p:
     pm.goto(f"{BASE}/app")
     expect(pm.get_by_role("heading", name="Your invoices")).to_be_visible(timeout=20000)
     expect(pm.locator(".tag.ok", has_text="Paid").first).to_be_visible(timeout=20000)
+    # A backup opened on another device brings the invoice back, with its note.
+    with pm.expect_download() as dl: pm.get_by_role("button", name="Save a backup").click()
+    p2 = b.new_context().new_page()
+    p2.goto(f"{BASE}/app")
+    p2.locator("input[type=file]").set_input_files(dl.value.path())
+    expect(p2.get_by_text("1 invoice opened.")).to_be_visible()
+    expect(p2.locator(".tag.ok", has_text="Paid").first).to_be_visible(timeout=20000)
+    p2.get_by_role("link", name="Pay link").first.click()
+    expect(p2.get_by_text("matches the invoice")).to_be_visible(timeout=20000)
+    # A damaged link is refused, never read as another address.
+    bad = url.split("#")[0]
+    p2.goto(bad[:-9] + ("A" if bad[-9] != "A" else "B") + bad[-8:])
+    expect(p2.get_by_text("incomplete or damaged")).to_be_visible(timeout=20000)
+    p2.context.close()
     pm.close()
     pg.get_by_role("link", name="Open my receipt").click()
     expect(pg.get_by_text("Paid with this pay code")).to_be_visible(timeout=20000)
@@ -129,11 +143,18 @@ with sync_playwright() as p:
     pw = wctx.new_page()
     pw.on("pageerror", lambda e: errors.append(str(e)))
     pw.goto(f"{BASE}/app")
-    pw.get_by_role("button", name="Connect wallet").click()
-    expect(pw.get_by_text("Connected 0x")).to_be_visible(timeout=20000)
+    # The wallet only gives its address. Making the invoice sends nothing and asks for no signature.
+    sent = []
+    pw.expose_function("noteCall", lambda m: sent.append(m))
+    pw.evaluate("(() => { const r = window.ethereum.request; window.ethereum.request = (a) => { window.noteCall(a.method); return r(a); }; })()")
+    pw.get_by_role("button", name="Get my link").click()
+    expect(pw.get_by_text("Enter the BNB Chain address where you want to be paid.")).to_be_visible()
+    pw.get_by_role("button", name="Use my wallet's address").click()
+    expect(pw.get_by_label("Your BNB Chain address")).to_have_value(re.compile("^0x[0-9a-fA-F]{40}$"), timeout=20000)
     pw.get_by_label("Amount (tUSDT)").fill("12.50")
-    pw.get_by_role("button", name="Create invoice").click()
-    expect(pw.get_by_text(re.compile(r"Invoice #\d+ is live"))).to_be_visible(timeout=60000)
+    pw.get_by_role("button", name="Get my link").click()
+    expect(pw.get_by_text(re.compile(r"Invoice #[2-9A-Z]{4}-[2-9A-Z]{4} is ready"))).to_be_visible(timeout=60000)
+    assert not [m for m in sent if "send" in m.lower() or "sign" in m.lower()], sent
     pw.get_by_role("link", name="Open pay page").click()
     expect(pw.get_by_text("12.50 tUSDT")).to_be_visible(timeout=20000)
 
@@ -193,4 +214,4 @@ with sync_playwright() as p:
     assert sw <= 375, f"phone page overflows: scrollWidth {sw}"
     assert not errors, f"console errors: {errors}"
     b.close()
-    print("e2e: invoice created, paid through the executor, receipt proven, tampering rejected, reclaim relayed, wallet invoice created")
+    print("e2e: invoice created, paid through the executor, receipt proven, tampering rejected, reclaim relayed, an invoice made with no transaction or signature, its backup opened elsewhere, a damaged link refused")

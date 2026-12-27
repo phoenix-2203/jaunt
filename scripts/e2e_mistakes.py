@@ -1,12 +1,13 @@
 """What happens when a payment goes wrong, walked in a browser on a local chain: two windows with two pay
-codes, the same invoice paid twice, too little, too much, and too late. Run it through scripts/e2e-local.sh."""
+codes, the same invoice paid twice, too little, too much, and too late. Run it through scripts/e2e-local.sh,
+which runs it twice: on invoices stored on chain, and with LINK_BOOK set, on invoices that are only a link."""
 import json, os, secrets, time, urllib.request
 from playwright.sync_api import sync_playwright, expect
 
 BASE = os.environ.get("APP_URL", "http://localhost:3100")
 SHOTS = os.environ.get("SHOTS_DIR", "e2e-shots")
 RPC = os.environ.get("RPC_URL", "http://127.0.0.1:8545")
-TOKEN, BOOK = os.environ["TOKEN"], os.environ["BOOK"]
+TOKEN, BOOK, LINK_BOOK = os.environ["TOKEN"], os.environ["BOOK"], os.environ.get("LINK_BOOK")
 ONE = 10**18
 TIP = 2 * 10**16
 os.makedirs(SHOTS, exist_ok=True)
@@ -21,12 +22,20 @@ def send(to, data): rpc("eth_sendTransaction", {"from": rpc("eth_accounts")[4], 
 def mint(to, amount): send(TOKEN, "0x40c10f19" + word(to) + word(amount))
 def balance(a): return int(rpc("eth_call", {"to": TOKEN, "data": "0x70a08231" + word(a)}, "latest"), 16)
 
-def invoice(amount, seconds=3 * 86400):
+def invoice(amount, seconds=3 * 86400, to=None):
     """Creates an invoice to a fresh merchant address. Returns its id and the merchant."""
     from subprocess import check_output
-    merchant = "0x" + secrets.token_hex(20)
+    merchant = to or "0x" + secrets.token_hex(20)
     now = int(rpc("eth_getBlockByNumber", "latest", False)["timestamp"], 16)
     due = max(now, int(time.time())) + seconds
+    if LINK_BOOK:
+        ref = check_output(["node", "--experimental-strip-types", "--no-warnings", "-e", """
+          import("./sdk/src/index.ts").then((m) => {
+            const [token, amount, payee, due, book] = process.argv.slice(1);
+            console.log(m.encodeLinkRef(97n, book, { token, payee, amount: BigInt(amount), expiry: BigInt(due), memo: m.linkMemo(m.newLinkSecret(), "") }));
+          });
+        """, TOKEN, str(amount), merchant, str(due), LINK_BOOK], text=True).strip()
+        return ref, merchant, due
     data = check_output(["node", "-e", """
       const {encodeFunctionData, parseAbi} = require('viem');
       const [token, amount, payee, due] = process.argv.slice(1);
@@ -56,7 +65,10 @@ def take_back(pg, expect_amount):
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME_PATH") or None)
     errors = []
+    # Each run is another visitor, so the second one doesn't meet the first one's demo limits.
+    visitor = {"x-forwarded-for": "10.9.0.2" if LINK_BOOK else "10.9.0.1"}
     def page(ctx):
+        ctx.route("**/api/**", lambda r: r.continue_(headers={**r.request.headers, **visitor}))
         pg = ctx.new_page()
         pg.on("pageerror", lambda e: errors.append(str(e)))
         return pg
@@ -95,6 +107,7 @@ with sync_playwright() as p:
     w2.screenshot(path=f"{SHOTS}/10-two-windows.png", full_page=True)
 
     # A window opened before the other one saved asks before making a second code.
+    paid = inv
     inv, *_ = invoice(3 * ONE)
     w3, w4 = page(ctx), page(ctx)
     w4.goto(f"{BASE}/pay/bsc-testnet/{inv}")
@@ -106,11 +119,20 @@ with sync_playwright() as p:
     expect(w4.get_by_role("button", name="Simulate the ZEC swap")).to_be_visible(timeout=20000)
     assert vault(w4) == vault(w3)
 
+    # An address this browser has paid gets a tick, and one it hasn't gets the plain reminder.
+    remind = "Make sure this link came from the person you're paying."
+    expect(w3.get_by_text(remind)).to_be_visible()
+    assert merchant.lower() in w1.evaluate("localStorage.getItem('jaunt:paid:97')"), "the paid address is remembered"
+    known, *_ = invoice(4 * ONE, to=merchant)
+    w5 = page(ctx); w5.goto(f"{BASE}/pay/bsc-testnet/{known}")
+    expect(w5.get_by_text("Paid before")).to_be_visible(timeout=20000)
+    expect(w5.get_by_text(remind)).to_have_count(0)
+
     # A code saved by the version before this one still opens its receipt.
     ctx2 = b.new_context()
-    ctx2.add_init_script(f"if (!localStorage.getItem('seeded')) {{ localStorage.setItem('seeded', '1'); localStorage.setItem('jaunt:pay:97:{inv - 1}', {json.dumps(c1)}); }}")
+    ctx2.add_init_script(f"if (!localStorage.getItem('seeded')) {{ localStorage.setItem('seeded', '1'); localStorage.setItem('jaunt:pay:97:{paid}', {json.dumps(c1)}); }}")
     po = page(ctx2)
-    po.goto(f"{BASE}/receipt/bsc-testnet/{inv - 1}")
+    po.goto(f"{BASE}/receipt/bsc-testnet/{paid}")
     expect(po.get_by_text("Paid with this pay code")).to_be_visible(timeout=20000)
 
     # 2. The demo: one window, any speed, no wallet.
@@ -167,4 +189,4 @@ with sync_playwright() as p:
     # The simulator still refuses to pay again without limit.
     assert not errors, errors
     b.close()
-print("mistakes: two windows keep both codes, a duplicate, too little, too much and too late all come back")
+print(("link invoices" if LINK_BOOK else "invoices on chain") + ": two windows keep both codes, a duplicate, too little, too much and too late all come back")

@@ -22,6 +22,7 @@ junk = [None, {}, [], "x", 1, {"invoiceId": "-1"}, {"invoiceId": "1e99"}, {"invo
         {"invoiceId": "0", "reclaimKey": A, "receiptKey": A, "refundTo": "u1" + "a" * 5000},
         {"invoiceId": "0", "reclaimKey": A, "receiptKey": A, "from": "payment", "zcashAddress": "u1<script>"},
         {"invoiceId": "0", "reclaimKey": A, "receiptKey": A, "from": "elsewhere", "zcashAddress": "u1" + "a" * 100},
+        *[{"invoiceId": i, "reclaimKey": A, "receiptKey": A, "refundTo": "u1" + "a" * 40} for i in ["A" * 88, "_" * 88, "A" * 87, "A" * 89, ["1"], {"a": 1}, 0]],
         {"chainId": 1, "action": {}}, {"chainId": 97, "action": {"token": A}, "reclaimKey": A, "vault": A},
         {"amount": "1e9"}, {"amount": "-5"}, {"amount": "abc", "note": "x" * 10000}]
 raws = [b"{", b"\x00\xff", b"null", b"[" * 5000]
@@ -49,7 +50,7 @@ for q in ["", "?depositAddress=", "?depositAddress=../../etc", "?depositAddress=
 for q in ["?usd=0", "?usd=-1", "?usd=NaN", "?usd=1e400", "?usd=99999"]:
     s, body = call("GET", APP + "/api/rate" + q)
     check(f"GET /api/rate{q}", s, body)
-for p in ["/pay/bsc-testnet/abc", "/pay/eth/1", "/receipt/bsc-testnet/99999999999999", "/verify/bsc-testnet/0?s=0xzz&c=x", "/reclaim/x/1"]:
+for p in ["/pay/bsc-testnet/abc", "/pay/eth/1", "/receipt/bsc-testnet/99999999999999", "/verify/bsc-testnet/0?s=0xzz&c=x", "/reclaim/x/1", "/pay/bsc-testnet/" + "A" * 88, "/verify/bsc-testnet/" + "A" * 88 + "?s=0x" + "11" * 65 + "&c=x", "/pay/bsc-testnet/" + "A" * 5000]:
     s, body = call("GET", APP + p)
     if s >= 500:
         failures.append(f"GET {p}: {s}")
