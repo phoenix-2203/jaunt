@@ -14,11 +14,12 @@
 import { readFileSync } from "node:fs";
 import { createPublicClient, decodeEventLog, fallback, formatUnits, getAddress, http, parseAbiItem, type Address, type Hex } from "viem";
 import { bsc } from "viem/chains";
-import { invoiceBookAbi, jauntFactoryViewAbi, OneClickClient, ONE_CLICK_ASSETS, ONE_CLICK_URL, type OneClickStatusResponse } from "@jaunt/sdk";
+import { decodeLinkRef, invoiceBookAbi, jauntFactoryViewAbi, linkBookAbi, linkInvoiceId, linkName, OneClickClient, ONE_CLICK_ASSETS, ONE_CLICK_URL, type OneClickStatusResponse } from "@jaunt/sdk";
 
 type Payment = {
   label: string;
-  invoiceId: number;
+  /** A number for an invoice stored in InvoiceBook, or the terms from the link for one settled by LinkBook. */
+  invoiceId: number | string;
   /** NEAR Intents (1Click) deposit address on Zcash. Leave out for a fork run with no real swap. */
   depositAddress?: string;
   /** Zcash transaction that paid the deposit address. */
@@ -33,7 +34,7 @@ type Payment = {
 /** A second payment for an invoice somebody else had already settled, taken back as ZEC. */
 type Rescue = {
   label: string;
-  invoiceId: number;
+  invoiceId: number | string;
   depositAddress: string;
   zcashTx: string;
   deliveryTx: Hex;
@@ -43,8 +44,10 @@ type Rescue = {
   returnDepositAddress: Address;
   /** Zcash transaction that delivered the ZEC back. */
   returnZcashTx: string;
+  /** Both swaps were confidential. */
+  confidential?: boolean;
 };
-type Evidence = { chainId: number; factory: Address; book: Address; token: Address; payments: Payment[]; rescues?: Rescue[] };
+type Evidence = { chainId: number; factory: Address; book: Address; linkBook?: Address; token: Address; payments: Payment[]; rescues?: Rescue[] };
 
 const evidencePath = process.env.EVIDENCE ?? new URL("../proof/mainnet.json", import.meta.url).pathname;
 const ev = JSON.parse(readFileSync(evidencePath, "utf8")) as Evidence;
@@ -81,6 +84,23 @@ async function checkZcashDeposit(st: OneClickStatusResponse, depositAddress: str
   check(tx.transparentInputs === 0, "the ZEC came from the shielded pool", `${tx.transparentInputs} transparent inputs`);
 }
 
+const nameOf = (id: number | string) => `#${typeof id === "string" ? linkName(id) : id}`;
+
+/** An invoice from either book. A link carries its own terms, and its id is recomputed from them here. */
+async function readInvoice(ref: number | string) {
+  if (typeof ref === "number") {
+    const inv = (await pc.readContract({ address: ev.book, abi: invoiceBookAbi, functionName: "invoice", args: [BigInt(ref)] })) as {
+      token: Address; payee: Address; amount: bigint; paid: boolean; receipt: Hex;
+    };
+    return { ...inv, id: BigInt(ref), book: ev.book };
+  }
+  const terms = decodeLinkRef(BigInt(ev.chainId), ev.linkBook!, ev.token, ref);
+  if (!terms) throw new Error(`the link of ${nameOf(ref)} doesn't decode`);
+  const id = linkInvoiceId(BigInt(ev.chainId), ev.linkBook!, terms);
+  const receipt = await pc.readContract({ address: ev.linkBook!, abi: linkBookAbi, functionName: "receiptOf", args: [id] });
+  return { ...terms, id, receipt, paid: BigInt(receipt) !== 0n, book: ev.linkBook! };
+}
+
 /** Nobody without the partner key should be able to look a confidential swap up. */
 async function checkConfidential(depositAddress: string) {
   const answer = await oneClick.status(depositAddress).then((s) => `it answered: ${s.status}`, (e: Error) => e.message);
@@ -106,10 +126,8 @@ console.log(`Jaunt mainnet evidence: ${ev.payments.length} payment(s) and ${ev.r
 check((await pc.getChainId()) === ev.chainId, "RPC is on the evidence's chain", String(ev.chainId));
 
 for (const p of ev.payments) {
-  console.log(`\n${p.label} (invoice #${p.invoiceId})`);
-  const inv = (await pc.readContract({ address: ev.book, abi: invoiceBookAbi, functionName: "invoice", args: [BigInt(p.invoiceId)] })) as {
-    token: Address; payee: Address; amount: bigint; paid: boolean; receipt: Hex;
-  };
+  console.log(`\n${p.label} (invoice ${nameOf(p.invoiceId)})`);
+  const inv = await readInvoice(p.invoiceId);
   const usd = `${formatUnits(inv.amount, 18)} BSC-USD to ${inv.payee}`;
 
   // Legs 4 and 5: the pay transaction.
@@ -121,19 +139,19 @@ for (const p of ev.payments) {
     if (same(log.address, ev.factory)) {
       try {
         const d = decodeEventLog({ abi: jauntFactoryViewAbi, ...log });
-        if (d.eventName === "Executed" && same((d.args as { target: Address }).target, ev.book)) vault = getAddress((d.args as { vault: Address }).vault);
+        if (d.eventName === "Executed" && same((d.args as { target: Address }).target, inv.book)) vault = getAddress((d.args as { vault: Address }).vault);
       } catch {}
     }
-    if (same(log.address, ev.book)) {
+    if (same(log.address, inv.book)) {
       try {
-        const d = decodeEventLog({ abi: invoiceBookAbi, ...log });
+        const d = decodeEventLog({ abi: typeof p.invoiceId === "string" ? linkBookAbi : invoiceBookAbi, ...log });
         const a = d.args as { id: bigint; receipt: Hex };
-        if (d.eventName === "InvoicePaid" && a.id === BigInt(p.invoiceId)) paidReceipt = a.receipt;
+        if (d.eventName === "InvoicePaid" && a.id === inv.id) paidReceipt = a.receipt;
       } catch {}
     }
   }
   check(Boolean(vault), "the factory executed a one-time Jaunt address against the invoice book", vault ?? "no Executed event");
-  check(Boolean(paidReceipt), `the invoice book emitted Paid for #${p.invoiceId}`);
+  check(Boolean(paidReceipt), `the invoice book emitted Paid for ${nameOf(p.invoiceId)}`);
   check(inv.paid, "the invoice reads as paid on chain", usd);
   check(same(inv.receipt, paidReceipt), "the stored receipt commitment matches the Paid event", inv.receipt);
   check(same(inv.token, ev.token), "the invoice is in BSC-USD", inv.token);
@@ -176,8 +194,8 @@ for (const p of ev.payments) {
 }
 
 for (const r of ev.rescues ?? []) {
-  console.log(`\n${r.label} (invoice #${r.invoiceId})`);
-  const inv = (await pc.readContract({ address: ev.book, abi: invoiceBookAbi, functionName: "invoice", args: [BigInt(r.invoiceId)] })) as { amount: bigint; paid: boolean };
+  console.log(`\n${r.label} (invoice ${nameOf(r.invoiceId)})`);
+  const inv = await readInvoice(r.invoiceId);
   const [reclaim, reclaimTx, delivery] = await Promise.all([pc.getTransactionReceipt({ hash: r.reclaimTx }), pc.getTransaction({ hash: r.reclaimTx }), pc.getTransactionReceipt({ hash: r.deliveryTx })]);
   let vault: Address | undefined;
   for (const log of reclaim.logs) {
@@ -207,6 +225,16 @@ for (const r of ev.rescues ?? []) {
   const tip = landed - back;
   check(back > 0n && tip <= 20_000_000_000_000_000n, "all of it but the 0.02 relay fee went to the return swap", `${formatUnits(back, 18)} BSC-USD, fee ${formatUnits(tip, 18)}`);
   check(!same(reclaimTx.from, vault), "somebody else sent the transaction, so the payer needed no BNB", reclaimTx.from);
+  if (r.confidential) {
+    await checkConfidential(r.depositAddress);
+    await checkConfidential(r.returnDepositAddress);
+    const [paid, ret] = [await zcashTransaction(r.zcashTx), await zcashTransaction(r.returnZcashTx)];
+    if (paid) check(paid.outputs.some((o) => o.recipient === r.depositAddress) && paid.transparentInputs === 0, "the duplicate's ZEC came from the shielded pool and paid the listed deposit address", r.zcashTx);
+    if (ret) check(ret.intoShielded > 0, "the listed return transaction put ZEC into the shielded pool", `${formatUnits(BigInt(ret.intoShielded), 8)} ZEC in ${r.returnZcashTx}`);
+    line("SKIP", "that these deposits led to these payouts", "confidential swaps can't be checked from outside, which is the point; the link is the builder's word");
+    console.log(`       https://bscscan.com/tx/${r.reclaimTx}`);
+    continue;
+  }
   const inSt = await oneClick.status(r.depositAddress);
   check(inSt.status === "SUCCESS" && same(inSt.quoteResponse.quoteRequest.recipient as string, vault), "NEAR Intents delivered the duplicate to that address", inSt.status);
   await checkZcashDeposit(inSt, r.depositAddress, r.zcashTx);

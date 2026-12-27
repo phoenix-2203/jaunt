@@ -2,6 +2,7 @@
   "chainId": 56,
   "factory": "0x8914a780af469CbA642584FA70641474C4e24526",
   "book": "0xd5b568f29b84069B6A7AAEAD12b95db4D2340A65",
+  "linkBook": "0xce114BAcAe2C1A71A12ef14AcDF9d79B30d9271D",
   "token": "0x55d398326f99059fF775485246999027B3197955",
   "payments": [
     {
@@ -43,6 +44,15 @@
       "zcashTx": "5776d92ef17406cd86a394b9c2f596577526c19363ce14b2e3c260e64460a7ae",
       "deliveryTx": "0x781e411aa7790f19c6f1fd4d10c8856b4ded76914010d9343689821d0b47e8cb",
       "payTx": "0x9119bb7fe43f9efb530e2eca80f6f828c6ecb23c21719e9b46f980e1eff85459",
+      "confidential": true
+    },
+    {
+      "label": "An invoice made with no transaction, paid through a confidential swap; a bot settled it for the tip (Dec 27, 2026)",
+      "invoiceId": "grgSwJ3t5K4tRAtWzUxHJ8XFySoAAAAAANIAazoRls9Y-8Jcls93GlQnuJ1wb1rbqc_jK_kodSYFuPG_dj5MWya2",
+      "depositAddress": "t1cbveV2TDxLorF9MmiKE6zG8Q5WcjSPjod",
+      "zcashTx": "cfe977b3ba8682943522dc00464a79c941ac7c08fdf484671f78ae6bc1b03a5f",
+      "deliveryTx": "0x35ac77dcbff6a92b1e38da533ce4b69f0ca48b2a3feb5469c3cb79ee3be58e89",
+      "payTx": "0xeb6ac9e87d53190668ccfb1958d329854662b87a12ece1b64897b87d89e147f8",
       "confidential": true
     }
   ],
