@@ -26,6 +26,8 @@ The script runs the tests named below (listed in `scripts/claims.json`) and fail
 | C12 | Payments nobody funded stop counting against the executor's limit once the invoice is past due. | "unfunded payments leave the queue at the due date" |
 | C13 | Pay codes made on testnet before the 90-day rule (`jaunt1-…`) still lead to the same address. New codes (`jaunt2-…`) use the 90-day rule. | "pay codes from before the 90-day rule keep their address", "the old rule is accepted only where it's allowed" |
 | C9 | The executor only runs exact payments of unpaid invoices, sends one transaction at a time, and caps how many payments wait. | `contracts/test/executorPolicy.test.ts`, `contracts/test/executorRace.test.ts` |
+| C14 | On testnet: an invoice can be made with no transaction. Its id is the hash of its terms, so changing any of them makes a different invoice, and it is paid once, at its exact amount. | `test_everyTermIsInTheId`, `test_linkInvoicePaidWithNoEarlierTransaction`, `test_linkInvoicePaidOnce`, `testFuzz_linkInvoicePaysExactly`, `test_factoryPaysLinkInvoice`, `test_secondPayerOfLinkInvoiceKeepsTheirMoney`; "a damaged link is refused, never read as another payee" |
+| C15 | Junk invoice links cost the executor nothing, and it won't spend gas on a payment or a take-back that doesn't pay a real tip. | `contracts/test/linkBook.test.ts` |
 | C10 | It works with the real BSC-USD token on a fork of BNB Smart Chain. | `test_fork_payInvoiceWithRealBscUsd`, `test_fork_plainTransferWithReference` (needs `BSC_RPC_URL`) |
 
 ## The payer flow

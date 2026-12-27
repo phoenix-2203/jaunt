@@ -25,6 +25,10 @@
    "tests": ["a second window's pay code doesn't replace the first, and each keeps its own quote", "codes saved before the change move over with their quote and rescue, and nothing is lost", "the receipt page's pick is the code whose receipt is on chain", "the reclaim page's pick is the code holding money, and this tab's own first"]},
   {"id": "C9", "claim": "The executor only runs exact payments of unpaid invoices, sends one transaction at a time, and caps how many payments wait.",
    "tests": ["refuses actions that aren't a matching invoice payment", "sends one execute transaction when two ticks overlap", "caps how many payments wait at once", "rejects a claimed vault that does not match the action and key"]},
+  {"id": "C14", "claim": "An invoice can be made with no transaction. Its id is the hash of its terms, and it is paid once, at its exact amount.",
+   "tests": ["test_everyTermIsInTheId", "test_linkInvoicePaidWithNoEarlierTransaction", "test_linkInvoicePaidOnce", "testFuzz_linkInvoicePaysExactly", "test_factoryPaysLinkInvoice", "test_secondPayerOfLinkInvoiceKeepsTheirMoney", "a damaged link is refused, never read as another payee"]},
+  {"id": "C15", "claim": "Junk invoice links cost the executor nothing, and it won't spend gas on a payment or a take-back that doesn't pay a real tip.",
+   "tests": ["a flood of unpaid links makes way for real payments, and a parked one can come back", "a payment with no room for the tip waits instead of costing the relay", "the relay won't take a tip in a worthless token or run a costly call"]},
   {"id": "C10", "claim": "It works with the real BSC-USD token on a fork of BNB Smart Chain.",
    "tests": ["test_fork_payInvoiceWithRealBscUsd", "test_fork_plainTransferWithReference"], "needs": "BSC_RPC_URL"}
 ]

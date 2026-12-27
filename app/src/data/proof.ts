@@ -106,10 +106,10 @@ export const RUNS: ProofRun[] = [
 export const MEASURED = { payments: 4, fastestSeconds: 83, slowestSeconds: 204 };
 
 export const TESTS = {
-  solidity: 48,
+  solidity: 58,
   invariants: 5,
-  node: 19,
-  sdk: 16,
+  node: 26,
+  sdk: 21,
   app: 9,
   fuzzRuns: 512,
   axeChecks: 2350,
