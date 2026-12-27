@@ -9,6 +9,8 @@ coverage/
 *.log
 .DS_Store
 intents.json
+payments.json
+*-invoices.jsonl
 .next/
 *.tsbuildinfo
 contracts/ignition/deployments/local-*/

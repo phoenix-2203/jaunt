@@ -2,8 +2,10 @@ import { createServer, type IncomingMessage } from "node:http";
 import { createPublicClient, createWalletClient, http, isAddress, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { bsc, bscTestnet } from "viem/chains";
-import { BSC_USD, FALLBACK_DELAY_SECONDS, LINK_BOOKS } from "@jaunt/sdk";
+import { dirname, join } from "node:path";
+import { BSC_USD, DEPLOYED_IN, EARLIER_PAYMENTS, FALLBACK_DELAY_SECONDS, LINK_BOOKS } from "@jaunt/sdk";
 import { createExecutor, parseAction } from "./executor.ts";
+import { createPayments } from "./payments.ts";
 import { FileStore } from "./store.ts";
 
 function env(name: string): string {
@@ -25,7 +27,8 @@ const chain = env("CHAIN_ID") === "97" ? bscTestnet : bsc;
 const transport = http(env("RPC_URL"));
 const account = privateKeyToAccount(env("EXECUTOR_PRIVATE_KEY") as Hex);
 const factory = env("FACTORY_ADDRESS") as Address;
-const store = new FileStore(process.env.STORE_PATH ?? "intents.json");
+const storePath = process.env.STORE_PATH ?? "intents.json";
+const store = new FileStore(storePath);
 await store.all(); // fail at start, not mid-request, if the store file is damaged
 const invoiceBook = process.env.INVOICE_BOOK && isAddress(process.env.INVOICE_BOOK) ? (process.env.INVOICE_BOOK as Address) : undefined;
 if (!invoiceBook && process.env.ALLOW_ANY_ACTION !== "true") throw new Error("set INVOICE_BOOK (or ALLOW_ANY_ACTION=true to run any action)");
@@ -61,6 +64,25 @@ const executor = createExecutor({
   minTip: invoiceBook && minTip,
   acceptLegacyRule: chain.id === 97,
   maxWaiting: Number(process.env.MAX_WAITING ?? 5000),
+  log: (m) => console.log(new Date().toISOString(), m),
+});
+
+const bookAt = (address?: Address) => address && { address, from: DEPLOYED_IN[`${chain.id}:${address.toLowerCase()}`] ?? 0n };
+const urls = (v: string) => v.split(",").filter(Boolean);
+const local = /^http:\/\/(127\.0\.0\.1|localhost)\b/.test(env("RPC_URL"));
+// Not RPC_URL: the nodes that are best for sending refuse to search. The first one searches; the others still have older blocks.
+const logNodes = urls(
+  process.env.LOGS_RPC_URLS ??
+    (local ? env("RPC_URL") : chain.id === 56 ? "https://bsc-rpc.publicnode.com,https://bsc-dataseed.bnbchain.org,https://1rpc.io/bnb,https://bsc.drpc.org" : "https://bsc-testnet-rpc.publicnode.com,https://bsc-testnet.drpc.org"),
+).map((u) => createPublicClient({ chain, transport: http(u, { retryCount: 1, timeout: 10_000 }) }));
+/** Which transaction paid each invoice, for receipts opened long afterwards. */
+const payments = createPayments({
+  publicClient: logNodes[0],
+  older: logNodes.slice(1),
+  invoiceBook: bookAt(invoiceBook),
+  linkBook: bookAt(linkBook),
+  path: process.env.PAYMENTS_PATH ?? join(dirname(storePath), "payments.json"),
+  known: EARLIER_PAYMENTS[chain.id],
   log: (m) => console.log(new Date().toISOString(), m),
 });
 
@@ -103,8 +125,13 @@ createServer(async (req, res) => {
       if (!intent) return void res.writeHead(404).end("{}");
       return void res.writeHead(200, { "content-type": "application/json" }).end(json(intent));
     }
+    const pm = req.url?.match(/^\/payments\/(0x[0-9a-fA-F]{40})\/(\d{1,78})$/);
+    if (req.method === "GET" && pm) {
+      const p = await payments.get(pm[1], pm[2]);
+      return void res.writeHead(p ? 200 : 404, { "content-type": "application/json" }).end(json(p ?? {}));
+    }
     if (req.method === "GET" && req.url === "/health") {
-      return void res.writeHead(200, { "content-type": "application/json" }).end(json({ ok: true, chainId: chain.id, factory, invoiceBook: invoiceBook ?? null, linkBook: linkBook ?? null, executor: account.address, fallbackDelaySeconds: Number(FALLBACK_DELAY_SECONDS) }));
+      return void res.writeHead(200, { "content-type": "application/json" }).end(json({ ok: true, chainId: chain.id, factory, invoiceBook: invoiceBook ?? null, linkBook: linkBook ?? null, executor: account.address, fallbackDelaySeconds: Number(FALLBACK_DELAY_SECONDS), payments: await payments.status().catch(() => null) }));
     }
     res.writeHead(404).end();
   } catch (e) {
@@ -114,4 +141,10 @@ createServer(async (req, res) => {
 
 const interval = Number(process.env.POLL_MS ?? 15_000);
 setInterval(() => void executor.tick().catch((e) => console.error(e)), interval);
+// Kept apart from paying invoices: if reading history fails, payments still go out.
+const readPayments = () => void payments.tick().catch((e) => console.error("reading payments:", (e as Error).message.split("\n")[0]));
+if (invoiceBook || linkBook) {
+  readPayments();
+  setInterval(readPayments, Math.max(interval, 5_000));
+}
 console.log(`Jaunt executor ${account.address} on chain ${chain.id}, factory ${factory}, port ${process.env.PORT ?? 8787}`);

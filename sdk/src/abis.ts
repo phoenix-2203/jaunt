@@ -111,6 +111,10 @@ export const linkBookAbi = [
   },
 ] as const;
 
+/** InvoicePaid as each book writes it. */
+export const linkPaidEvent = linkBookAbi[5];
+export const storedPaidEvent = { type: "event", name: "InvoicePaid", inputs: [{ name: "id", type: "uint256", indexed: true }, { name: "receipt", type: "bytes32", indexed: false }] } as const;
+
 /** Read-only and event ABI for JauntFactory used by trackers. */
 export const jauntFactoryViewAbi = [
   { type: "function", name: "closed", stateMutability: "view", inputs: [{ name: "vault", type: "address" }], outputs: [{ type: "bool" }] },
