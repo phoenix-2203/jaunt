@@ -129,8 +129,8 @@ export default async function Home() {
           <ol className="steps">
             <li data-reveal style={{ ["--i" as string]: 0 }}>
               <b>Invoice</b>
-              <span>The merchant creates it on BNB Chain. Only a hash of the note goes on chain.</span>
-              <em>InvoiceBook · BNB Chain</em>
+              <span>The merchant types an amount and an address, and gets a link. No wallet, no gas. Nothing goes on chain until it's paid.</span>
+              <em>Pay link · browser</em>
             </li>
             <li data-reveal style={{ ["--i" as string]: 1 }}>
               <b>Pay code</b>
@@ -278,6 +278,10 @@ export default async function Home() {
               ·{" "}
               <a href={`${m.explorer}/address/${m.book ?? ""}`} target="_blank" rel="noreferrer">
                 InvoiceBook {m.book ? short(m.book) : ""}
+              </a>{" "}
+              ·{" "}
+              <a href={`${m.explorer}/address/${m.linkBook ?? ""}`} target="_blank" rel="noreferrer">
+                LinkBook {m.linkBook ? short(m.linkBook) : ""}
               </a>
               {run && (
                 <>
@@ -297,6 +301,10 @@ export default async function Home() {
               ·{" "}
               <a href={`${t.explorer}/address/${t.book ?? ""}`} target="_blank" rel="noreferrer">
                 InvoiceBook {t.book ? short(t.book) : ""}
+              </a>{" "}
+              ·{" "}
+              <a href={`${t.explorer}/address/${t.linkBook ?? ""}`} target="_blank" rel="noreferrer">
+                LinkBook {t.linkBook ? short(t.linkBook) : ""}
               </a>
             </p>
             <p>
@@ -420,7 +428,7 @@ export default async function Home() {
               .
             </li>
             <li id="fn-2">
-              {MEASURED.fastestSeconds} to {MEASURED.slowestSeconds} seconds between the Zcash transaction and the invoice being paid, for the mainnet payments of Dec 26, 2026 listed on the{" "}
+              {MEASURED.fastestSeconds} to {MEASURED.slowestSeconds} seconds between the Zcash transaction and the invoice being paid, for the mainnet payments of Dec 26 and 27, 2026 listed on the{" "}
               <a href="/proof">proof page</a>. The live{" "}
               <a href="https://docs.near-intents.org/near-intents/integration/distribution-channels/1click-api" target="_blank" rel="noreferrer">
                 NEAR Intents 1Click

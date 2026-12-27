@@ -123,13 +123,13 @@ const CARDS: Card[] = [
     id: "invoice",
     span: 4,
     title: "Invoice.",
-    run: "A merchant bills in USDT on BNB Chain and shares a link. Only a hash of the note goes on chain.",
+    run: "A merchant types an amount and an address, and shares a link. Nothing goes on chain until it's paid.",
     mock: () => <InvoiceMock />,
     sheet: {
-      points: ["One transaction from the merchant's wallet, or none with the testnet demo", "The note travels after # in the link, so no server logs it", "The pay page checks the note against the on-chain hash", "A merchant list shows each invoice's live status"],
-      stat: ["< $0.01", "to create an invoice on BNB Chain"],
+      points: ["No wallet to connect, nothing to sign, no gas", "The note travels after # in the link, so no server logs it", "Change anything in the link and it stops being that invoice", "A merchant list shows each invoice's live status"],
+      stat: ["$0", "to create an invoice"],
       primary: ["Create an invoice", "/app"],
-      secondary: ["See the contract", "https://github.com/phoenix-2203/JAUNT/blob/main/contracts/contracts/InvoiceBook.sol"],
+      secondary: ["See the contract", "https://github.com/phoenix-2203/JAUNT/blob/main/contracts/contracts/LinkBook.sol"],
     },
   },
   {
@@ -153,7 +153,7 @@ const CARDS: Card[] = [
     mock: ({ zec }) => <QuoteMock zec={zec} />,
     sheet: {
       points: ["Live exact-output quote from the 1Click API", "Pay with Noir in one click, or by ZIP-321 QR", "A failed swap refunds your ZEC to a one-time shielded address", "Quotes whose fees could land short are refused"],
-      stat: ["1–4 min", "from ZEC sent to invoice paid, in five real payments"],
+      stat: ["1–4 min", "from ZEC sent to invoice paid, in six real payments"],
       primary: ["Get a live quote", "/app"],
       secondary: ["1Click API", "https://docs.near-intents.org/near-intents/integration/distribution-channels/1click-api"],
     },
