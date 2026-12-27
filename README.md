@@ -73,7 +73,7 @@ Each one costs the payer 0.02 USDT for the relay, needs no BNB, and has to happe
 
 | Paid, tracked step by step | Receipt proof checked on chain | Money back with the pay code |
 |---|---|---|
-| <img src="docs/img/paid.png" alt="Pay page after payment: invoice marked paid, tracker showing the Jaunt address funded and the invoice paid on chain" width="260"> | <img src="docs/img/proof-verified.png" alt="Proof page showing a valid payment proof, checked by InvoiceBook.verifyReceipt" width="260"> | <img src="docs/img/reclaimed.png" alt="Page confirming the money was taken back through the relay, with the transaction link" width="260"> |
+| <img src="docs/img/paid.png" alt="Pay page after payment: invoice marked paid, tracker showing the Jaunt address funded and the invoice paid on chain" width="260"> | <img src="docs/img/proof-verified.png" alt="Proof page showing a valid payment proof, checked by LinkBook.verifyReceipt, with the payment transaction" width="260"> | <img src="docs/img/reclaimed.png" alt="Page confirming the money was taken back through the relay, with the transaction link" width="260"> |
 
 ## What's private and what isn't
 
