@@ -1,3 +1,5 @@
+import { LINK_TERMS_TUPLE } from "./link.ts";
+
 /** Minimal ABI for InvoiceBook, shared by the app and scripts. */
 export const invoiceBookAbi = [
   {
@@ -72,6 +74,38 @@ export const invoiceBookAbi = [
     name: "InvoicePaid",
     inputs: [
       { name: "id", type: "uint256", indexed: true },
+      { name: "receipt", type: "bytes32", indexed: false },
+    ],
+  },
+] as const;
+
+/** LinkBook: invoices that go on chain only when they are paid. `verifyReceipt` has InvoiceBook's shape. */
+export const linkBookAbi = [
+  { type: "function", name: "pay", stateMutability: "nonpayable", inputs: [{ name: "t", ...LINK_TERMS_TUPLE }, { name: "receipt", type: "bytes32" }], outputs: [{ name: "id", type: "uint256" }] },
+  { type: "function", name: "idOf", stateMutability: "view", inputs: [{ name: "t", ...LINK_TERMS_TUPLE }], outputs: [{ type: "uint256" }] },
+  { type: "function", name: "receiptOf", stateMutability: "view", inputs: [{ name: "id", type: "uint256" }], outputs: [{ type: "bytes32" }] },
+  { type: "function", name: "paidCount", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
+  {
+    type: "function",
+    name: "verifyReceipt",
+    stateMutability: "view",
+    inputs: [
+      { name: "id", type: "uint256" },
+      { name: "challenge", type: "bytes32" },
+      { name: "sig", type: "bytes" },
+    ],
+    outputs: [{ type: "bool" }],
+  },
+  {
+    type: "event",
+    name: "InvoicePaid",
+    inputs: [
+      { name: "id", type: "uint256", indexed: true },
+      { name: "payee", type: "address", indexed: true },
+      { name: "token", type: "address", indexed: false },
+      { name: "amount", type: "uint256", indexed: false },
+      { name: "expiry", type: "uint64", indexed: false },
+      { name: "memo", type: "bytes32", indexed: false },
       { name: "receipt", type: "bytes32", indexed: false },
     ],
   },

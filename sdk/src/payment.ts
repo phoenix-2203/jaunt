@@ -1,5 +1,6 @@
-import type { Address } from "viem";
-import { invoiceAction, type Action } from "./action.ts";
+import { encodeFunctionData, type Address, type Hex } from "viem";
+import { linkBookAbi } from "./abis.ts";
+import { invoiceAction, receiptFor, type Action } from "./action.ts";
 import { DEFAULT_MAX_TIP, FALLBACK_DELAY_SECONDS } from "./constants.ts";
 
 /**
@@ -27,11 +28,26 @@ export function fallbackDate(invoiceExpiry: bigint, rule: FallbackRule = CURRENT
  */
 export function invoicePayment(p: {
   book: Address;
-  invoice: { id: bigint; token: Address; payee: Address; amount: bigint; expiry: bigint };
+  invoice: { id: bigint; token: Address; payee: Address; amount: bigint; expiry: bigint; /** Set when `book` is a LinkBook, which is paid with the terms, not a stored id. */ link?: boolean; memo?: Hex };
   receiptKey: Address;
   rule: FallbackRule;
   maxTip?: bigint;
 }): Action {
+  if (p.invoice.link) {
+    const { id, token, payee, amount, expiry, memo } = p.invoice;
+    if (!memo) throw new Error("a link invoice needs its memo");
+    const receipt = receiptFor(id, p.receiptKey);
+    return {
+      token,
+      amount,
+      maxTip: p.maxTip ?? DEFAULT_MAX_TIP,
+      target: p.book,
+      data: encodeFunctionData({ abi: linkBookAbi, functionName: "pay", args: [{ token, payee, amount, expiry, memo }, receipt] }),
+      ref: receipt,
+      fallbackTo: payee,
+      expiry: fallbackDate(expiry, p.rule),
+    };
+  }
   return invoiceAction({
     book: p.book,
     invoiceId: p.invoice.id,

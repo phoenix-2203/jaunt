@@ -21,3 +21,6 @@ export const DEFAULT_MAX_TIP = 20_000_000_000_000_000n;
 
 /** How long after an invoice's due date the payer alone can move stuck money: 90 days. Then it can go to the merchant. */
 export const FALLBACK_DELAY_SECONDS = 90n * 24n * 60n * 60n;
+
+/** Where LinkBook is deployed, by chain id: invoices created with no transaction. */
+export const LINK_BOOKS: Record<number, Address | undefined> = {};
