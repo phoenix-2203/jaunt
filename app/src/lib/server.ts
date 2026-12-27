@@ -1,8 +1,23 @@
 import "server-only";
-import { CURRENT_RULE, FALLBACK_DELAY_SECONDS, OneClickClient, type FallbackRule } from "@jaunt/sdk";
+import { CURRENT_RULE, FALLBACK_DELAY_SECONDS, OneClickClient, type FallbackRule, type OneClickQuoteResponse } from "@jaunt/sdk";
 import type { JauntChain } from "./chains";
 
 export const oneClick = new OneClickClient({ apiKey: process.env.ONE_CLICK_JWT || undefined });
+/** 1Click as anyone can use it, with no key. */
+export const publicOneClick = new OneClickClient();
+// ONE_CLICK_JWT_TEST holds the key while confidential swaps are being tried out.
+const partnerKey = process.env.ONE_CLICK_JWT || process.env.ONE_CLICK_JWT_TEST;
+/** 1Click with Jaunt's partner key, which confidential swaps need. Its answers can hold what the public can't see: never pass them on whole. */
+export const partnerOneClick = partnerKey ? new OneClickClient({ apiKey: partnerKey }) : undefined;
+
+/** Quotes a swap, settled on NEAR's private shard if the payer asked for that. Never quietly gives a public one instead. */
+export async function quoteSwap(body: Record<string, unknown>, confidential: boolean): Promise<OneClickQuoteResponse> {
+  if (!confidential) return oneClick.quote(body);
+  if (!partnerOneClick) throw new Error("Confidential swaps aren't set up on this server.");
+  const q = await partnerOneClick.quote({ ...body, confidentiality: "advanced" });
+  if (q.quoteRequest.confidentiality !== "advanced") throw new Error("1Click answered with a swap that isn't confidential.");
+  return q;
+}
 
 /** The pay code's fallback rule, sent with its public keys. The old rule exists on testnet only. */
 export function ruleFrom(v: unknown, chainId: number): FallbackRule | undefined {

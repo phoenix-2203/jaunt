@@ -2,7 +2,7 @@ import { isAddress, type Address } from "viem";
 import { bscToZecQuoteBody } from "@jaunt/sdk";
 import { CHAINS, isDeployed } from "@/lib/chains";
 import { erc20Abi, planHold, planInvoicePayment, publicClient, readInvoice, RELAY_TIP, vaultCodeHash } from "@/lib/invoice";
-import { bad, clientKey, json, limited, oneClick, ruleFrom } from "@/lib/server";
+import { bad, clientKey, json, limited, quoteSwap, ruleFrom } from "@/lib/server";
 
 /**
  * Quotes the swap that turns stuck BSC-USD back into ZEC for the payer. The amount is what the payment's
@@ -33,8 +33,9 @@ export async function POST(req: Request) {
     const vault = b.from === "hold" ? hold : planInvoicePayment({ factory: c.factory, codeHash, book: c.book, invoice, keys }).vault;
     const balance = await publicClient(c).readContract({ address: c.token, abi: erc20Abi, functionName: "balanceOf", args: [vault] });
     if (balance <= RELAY_TIP) return bad("There isn't enough at this address to reclaim.", 409);
-    const signed = await oneClick.quote(
+    const signed = await quoteSwap(
       bscToZecQuoteBody({ amountIn: balance - RELAY_TIP, zcashAddress, refundTo: hold, deadline: new Date(Date.now() + 60 * 60_000) }),
+      b.confidential === "true",
     );
     return json({ signed });
   } catch (e) {

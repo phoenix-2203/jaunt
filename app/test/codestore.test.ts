@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { newPayKeys, payKeysFromCode, receiptFor } from "@jaunt/sdk";
-import { codeThatPaid, codeWithMoney, dropCode, keepCode, keptCodes, rescueOf, tabCode, setTabCode, type Stores } from "../src/lib/codestore.ts";
+import { codeThatPaid, codeWithMoney, dropCode, keepCode, keepRescue, keptCodes, rescueOf, tabCode, setTabCode, type Stores } from "../src/lib/codestore.ts";
 
 class FakeStorage {
   m = new Map<string, string>();
@@ -69,7 +69,10 @@ test("codes saved before the change move over with their quote and rescue, and n
   assert.equal(rest.length, 0);
   assert.equal(c.code, k.code);
   assert.equal(c.quote?.vault, "0xa");
-  assert.equal(rescueOf(56, "4", a, c.id), "0xdeposit");
+  assert.equal(rescueOf(56, "4", a, c.id)?.deposit, "0xdeposit");
+  assert.equal(rescueOf(56, "4", a, c.id)?.zcashAddress, undefined);
+  keepRescue(56, "4", a, c.id, { deposit: "0xnew", zcashAddress: "u1mine" });
+  assert.deepEqual(rescueOf(56, "4", a, c.id), { deposit: "0xnew", zcashAddress: "u1mine" });
   assert.equal(a.local!.getItem("jaunt:pay:56:4"), null);
   assert.equal(keptCodes(56, "4", a).length, 1);
 });

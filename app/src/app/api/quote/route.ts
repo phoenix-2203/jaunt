@@ -2,7 +2,7 @@ import { isAddress, type Address } from "viem";
 import { zecToBscQuoteBody } from "@jaunt/sdk";
 import { CHAINS, isDeployed } from "@/lib/chains";
 import { planInvoicePayment, readInvoice, vaultCodeHash } from "@/lib/invoice";
-import { bad, clientKey, json, limited, oneClick, ruleFrom } from "@/lib/server";
+import { bad, clientKey, json, limited, quoteSwap, ruleFrom } from "@/lib/server";
 
 /**
  * Builds a real 1Click EXACT_OUTPUT quote that pays the payer's Jaunt vault on BNB Smart Chain.
@@ -40,7 +40,7 @@ export async function POST(req: Request) {
   // 1Click refunds on Zcash if the swap can't complete before this time.
   const deadline = new Date(Math.min(Date.now() + 2 * 3600_000, Number(invoice.expiry) * 1000 - 45 * 60_000));
   try {
-    const q = await oneClick.quote(zecToBscQuoteBody({ vault: plan.vault, amountOut: plan.fundAmount, refundTo, deadline, dry: b.dry === "true" }));
+    const q = await quoteSwap(zecToBscQuoteBody({ vault: plan.vault, amountOut: plan.fundAmount, refundTo, deadline, dry: b.dry === "true" }), b.confidential === "true");
     if (q.quote.amountOut !== plan.fundAmount.toString()) return bad("1Click returned a different amount. Try again.", 502);
     // If a withdrawal fee were taken from the delivery and exceeded the tip margin, the vault would land
     // short of the invoice and never run. Refuse such a quote rather than risk it.

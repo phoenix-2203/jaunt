@@ -8,13 +8,14 @@ import { CHAINS, isDeployed } from "@/lib/chains";
 import { erc20Abi, planHold, planInvoicePayment, publicClient, readInvoice, RELAY_TIP, vaultCodeHash, type Invoice } from "@/lib/invoice";
 import { fmtAmount, fmtDate, short } from "@/lib/format";
 import { browserStores, codeWithMoney, keepRescue, rescueOf } from "@/lib/codestore";
+import { swapStatus, wantsConfidential } from "@/lib/swap";
 import { usePayCodes } from "@/components/usePayCodes";
 import { CodePicker, OtherCode } from "@/components/CodePicker";
 import { PayCodeInput } from "@/components/PayCodeInput";
 import { RefundWallet } from "./RefundWallet";
 
 type ZecQuote = { signed: OneClickQuoteResponse; vault: Address; amountIn: bigint };
-type Swap = { deposit: string; status?: string; zcashTx?: string };
+type Swap = { deposit: string; zcashAddress?: string; status?: string; zcashTx?: string };
 
 export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: string }) {
   const c = CHAINS[chainId];
@@ -102,24 +103,23 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
   useEffect(() => {
     if (!code) return;
     const kept = rescueOf(chainId, invoiceId, browserStores(), code.id);
-    setSwap(kept ? { deposit: kept } : undefined);
+    setSwap(kept);
   }, [chainId, invoiceId, code?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- only when the code changes
   const swapDone = swap?.status === "SUCCESS" || swap?.status === "REFUNDED";
   useEffect(() => {
     if (!swap?.deposit || swapDone) return;
     const check = () =>
-      fetch(`/api/status?depositAddress=${encodeURIComponent(swap.deposit)}`)
-        .then((r) => (r.ok ? r.json() : undefined))
+      swapStatus(swap.deposit, swap.zcashAddress)
         .then((b) => {
           if (!b?.status) return;
-          setSwap({ deposit: swap.deposit, status: b.status, zcashTx: b.swapDetails?.destinationChainTxHashes?.[0]?.hash });
+          setSwap({ deposit: swap.deposit, zcashAddress: swap.zcashAddress, status: b.status, zcashTx: b.swapDetails?.destinationChainTxHashes?.[0]?.hash });
           if (b.status === "REFUNDED") setTick((t) => t + 1);
         })
         .catch(() => undefined);
     void check();
     const t = setInterval(check, 8000);
     return () => clearInterval(t);
-  }, [swap?.deposit, swapDone]);
+  }, [swap?.deposit, swap?.zcashAddress, swapDone]);
 
   if (!isDeployed(c)) return <p className="notice danger">Jaunt isn't deployed on {c.label} yet.</p>;
   if (ready && !codes.length) return <PayCodeInput onCode={enterCode} error={error} />;
@@ -196,10 +196,11 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
     run(async () => {
       setZec(undefined);
       const zcashAddress = zAddr.trim() || (await refundWalletFromCode(keys!.code)).address;
+      const confidential = wantsConfidential();
       const r = await fetch("/api/rescue-quote", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ invoiceId, reclaimKey: keys!.reclaimKey, receiptKey: keys!.receiptKey, rule: keys!.rule, from, zcashAddress }),
+        body: JSON.stringify({ invoiceId, reclaimKey: keys!.reclaimKey, receiptKey: keys!.receiptKey, rule: keys!.rule, from, zcashAddress, confidential: String(confidential) }),
       });
       const b = await r.json();
       if (!r.ok) throw new Error(b.error ?? "Quote failed.");
@@ -216,6 +217,8 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
         refundTo: places!.hold.vault,
         refundType: "ORIGIN_CHAIN",
         slippageTolerance: 100,
+        // 1Click's word: its signature doesn't cover this field.
+        ...(confidential && { confidentiality: "advanced" }),
       });
       if (!isAddress(signed.quote.depositAddress)) throw new Error("The quote has no BNB Chain deposit address. Not using it.");
       setZec({ signed, vault: plan!.vault, amountIn });
@@ -229,9 +232,10 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
       if (deadline - now < 15 * 60) throw new Error("This rate is about to run out. Get a new one.");
       const deposit = zec.signed.quote.depositAddress;
       const hash = await send(deposit as Address, zec.amountIn, `jaunt rescue ${plan!.vault} ${nonce}`, Math.min(deadline - 10 * 60, now + 1800));
-      keepRescue(chainId, invoiceId, browserStores(), code!.id, deposit);
+      const started = { deposit, zcashAddress: String(zec.signed.quoteRequest.recipient) };
+      keepRescue(chainId, invoiceId, browserStores(), code!.id, started);
       setZec(undefined);
-      setSwap({ deposit });
+      setSwap(started);
       setResult({ hash });
       if (hash) void fetch("/api/deposit", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ depositAddress: deposit, txHash: hash }) }).catch(() => undefined);
     });

@@ -141,17 +141,20 @@ export function dropCode(chainId: number, invoice: string, stores: Stores, id: s
   }
 }
 
-/** The 1Click deposit address of a code's swap back to ZEC, once one was started. Public, so it's kept even for a code that isn't. */
-export function rescueOf(chainId: number, invoice: string, stores: Stores, id: string): string | undefined {
+export type Rescue = { deposit: string; zcashAddress?: string };
+/** A code's swap back to ZEC, once one was started. Holds no secret, so it's kept even for a code that isn't. */
+export function rescueOf(chainId: number, invoice: string, stores: Stores, id: string): Rescue | undefined {
   try {
-    return stores.local?.getItem(rescueKey(chainId, invoice, id)) ?? undefined;
+    // "deposit zcashAddress"; the address wasn't kept before Dec 27, 2026.
+    const [deposit, zcashAddress] = (stores.local?.getItem(rescueKey(chainId, invoice, id)) ?? "").split(" ");
+    return deposit ? { deposit, zcashAddress } : undefined;
   } catch {
     return undefined;
   }
 }
-export function keepRescue(chainId: number, invoice: string, stores: Stores, id: string, deposit: string): void {
+export function keepRescue(chainId: number, invoice: string, stores: Stores, id: string, r: Rescue): void {
   try {
-    stores.local?.setItem(rescueKey(chainId, invoice, id), deposit);
+    stores.local?.setItem(rescueKey(chainId, invoice, id), [r.deposit, r.zcashAddress].filter(Boolean).join(" "));
   } catch {
     /* the page still tracks it until it's closed */
   }

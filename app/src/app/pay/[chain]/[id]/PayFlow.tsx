@@ -9,10 +9,11 @@ import { CHAINS, isDeployed } from "@/lib/chains";
 import { erc20Abi, memoHash, planInvoicePayment, publicClient, readInvoice, RELAY_TIP, vaultCodeHash, type Invoice, type PayPlan } from "@/lib/invoice";
 import { fmtAmount, fmtDate, fmtDuration, short } from "@/lib/format";
 import { browserStores, codeThatPaid, keepCode, keptCodes, setTabCode, tabCode, type KeptCode } from "@/lib/codestore";
+import { swapStatus, wantsConfidential } from "@/lib/swap";
 import { CodePicker } from "@/components/CodePicker";
 import { RescueDemo } from "./RescueDemo";
 
-type Quote = { vault: Address; fundAmount: string; quote: OneClickQuote; deadline: string };
+type Quote = { vault: Address; fundAmount: string; quote: OneClickQuote; deadline: string; refundTo?: string; confidential?: boolean };
 type Track = { swap?: string; vaultBalance?: bigint; closed?: boolean; paid?: boolean; receipt?: Hex; checkedAt?: number };
 
 export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97; invoiceId: string; newCodeRule: FallbackRule }) {
@@ -178,10 +179,11 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
   async function fetchQuote(): Promise<Quote> {
     if (!keys || !plan) throw new Error("No pay code yet.");
     const refund = refundTo.trim() || (await refundWalletFromCode(keys.code)).address;
+    const confidential = wantsConfidential();
     const r = await fetch("/api/quote", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ invoiceId, reclaimKey: keys.reclaimKey, receiptKey: keys.receiptKey, rule: keys.rule, refundTo: refund }),
+      body: JSON.stringify({ invoiceId, reclaimKey: keys.reclaimKey, receiptKey: keys.receiptKey, rule: keys.rule, refundTo: refund, confidential: String(confidential) }),
     });
     const b = await r.json();
     if (!r.ok) throw new Error(b.error ?? "Quote failed.");
@@ -200,8 +202,10 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
       refundTo: refund,
       refundType: "ORIGIN_CHAIN",
       slippageTolerance: 100,
+      // 1Click's word: its signature doesn't cover this field.
+      ...(confidential && { confidentiality: "advanced" }),
     });
-    return { vault: plan.vault, fundAmount: b.fundAmount, quote: signed.quote, deadline: signed.quoteRequest.deadline as string };
+    return { vault: plan.vault, fundAmount: b.fundAmount, quote: signed.quote, deadline: signed.quoteRequest.deadline as string, refundTo: refund, confidential };
   }
 
   async function getQuote() {
@@ -225,7 +229,7 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
     try {
       await noir.zcash.connect();
       // A quote close to its deadline could be refunded instead of swapped: get a new one.
-      const fresh = quote && new Date(quote.deadline).getTime() > Date.now() + 20 * 60_000;
+      const fresh = quote && Boolean(quote.confidential) === wantsConfidential() && new Date(quote.deadline).getTime() > Date.now() + 20 * 60_000;
       const q = fresh ? quote : await fetchQuote();
       setQuote(q);
       const txid = await noir.zcash.sendTransaction({ to: q.quote.depositAddress, amount: q.quote.amountInFormatted, fundingSource: "shielded" });
@@ -271,9 +275,8 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
       pc.readContract({ address: c.factory, abi: jauntFactoryViewAbi, functionName: "closed", args: [plan.vault] }).catch(() => undefined),
       readInvoice(c, c.book, invoice.id).catch(() => undefined),
       quote
-        ? fetch(`/api/status?depositAddress=${encodeURIComponent(quote.quote.depositAddress)}`)
-            .then((r) => (r.ok ? r.json() : undefined))
-            .then((b) => b?.status as string | undefined)
+        ? swapStatus(quote.quote.depositAddress, quote.refundTo)
+            .then((b) => b?.status)
             .catch(() => undefined)
         : Promise.resolve(undefined),
     ]);
@@ -687,6 +690,7 @@ function QuoteCard({ q }: { q: Quote }) {
         </div>
         <p className="muted small">
           Scan with Noir or any ZIP-321 wallet. About {fmtDuration(q.quote.timeEstimate ?? 460)} to arrive. Quote valid for {fmtDuration(left)}; after that, NEAR Intents refunds.
+          {q.confidential ? " Confidential: NEAR Intents settles this swap out of public view, and nobody can look up where this deposit address paid. The deposit and the payout are still public on Zcash and BNB Chain." : ""}
           {q.quote.amountInUsd ? ` About $${Number(q.quote.amountInUsd).toFixed(2)} at today's price.` : ""}
         </p>
       </div>
