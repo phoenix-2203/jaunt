@@ -10,9 +10,9 @@ import { erc20Abi, invoiceName, noteMatches, payPath, planInvoicePayment, public
 import { fmtAmount, fmtDate, fmtDuration, short } from "@/lib/format";
 import { browserStores, codeThatPaid, keepCode, keptCodes, setTabCode, tabCode, type KeptCode } from "@/lib/codestore";
 import { paidBefore, rememberPayee } from "@/lib/payees";
-import { settlementOf } from "@/lib/settlement";
 import { NoConfidentialQuote, setNormalMode, swapStatus, useConfidential, wantsConfidential } from "@/lib/swap";
 import { CodePicker } from "@/components/CodePicker";
+import { PaidRows } from "@/components/PaidRows";
 import { RescueDemo } from "./RescueDemo";
 
 type Quote = { vault: Address; fundAmount: string; quote: OneClickQuote; deadline: string; refundTo?: string; confidential?: boolean };
@@ -170,11 +170,11 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
       .then(async (r) => {
         if (r.ok) return setRegistered("yes");
         const b = await r.json().catch(() => ({}));
-        setRegisterError(b.error ?? "The executor didn't accept this payment.");
+        setRegisterError(registerProblem(b.error));
         setRegistered("skipped");
       })
       .catch(() => {
-        setRegisterError("The executor didn't answer.");
+        setRegisterError("Jaunt didn't answer just now, so don't send any money yet.");
         setRegistered("skipped");
       });
   }, [plan, keys, saved, expired, registered, registerTry, c.executorUrl, chainId]);
@@ -306,6 +306,22 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
     timer.current = setInterval(() => void poll(), 6000);
     return () => clearInterval(timer.current);
   }, [plan, saved, poll]);
+  // Until this window has a pay code in use, nothing above is watching: look now and then, so a page left open turns to Paid by itself.
+  const waiting = Boolean(invoice && !invoice.paid && !(plan && saved));
+  useEffect(() => {
+    if (!waiting) return;
+    let live = true;
+    const t = setInterval(() => {
+      readInvoice(c, invoiceId).then(
+        (inv) => live && inv.paid && setInvoice(inv),
+        () => undefined,
+      );
+    }, 6000);
+    return () => {
+      live = false;
+      clearInterval(t);
+    };
+  }, [waiting, c, invoiceId]);
   // The receipt on chain says whose payment settled the invoice: this pay code's, or somebody else's.
   const isPaid = Boolean(track.paid || invoice?.paid);
   const receiptOnChain = track.receipt ?? invoice?.receipt;
@@ -322,13 +338,10 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
   }, [paidByMe]);
   // Known only to this browser, and only when the payer keeps the code here too.
   const [before, setBefore] = useState(false);
+  const [copiedPayee, setCopiedPayee] = useState(false);
   useEffect(() => {
     if (invoice) setBefore(paidBefore(chainId, invoice.payee));
   }, [invoice, chainId]);
-  // Note when it was paid while public nodes can still find it, for a receipt downloaded later.
-  useEffect(() => {
-    if (paidByMe && invoice) void settlementOf(c, invoiceId, { ...invoice, paid: true });
-  }, [paidByMe, invoice, c, invoiceId]);
   useEffect(() => {
     if (paidByMe && invoice && keys && keptCodes(chainId, invoiceId, { local: browserStores().local }).some((k) => k.code === keys.code)) rememberPayee(chainId, invoice.payee);
   }, [paidByMe, invoice, keys, chainId, invoiceId]);
@@ -347,7 +360,8 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
         Invoice {invoiceName(invoiceId)} asks for {amount}, a token Jaunt doesn't pay in on {c.label}. Don't send anything; ask the merchant for a {c.tokenSymbol} invoice.
       </p>
     );
-  const paidByOther = invoice.paid && !keys;
+  // A code that hasn't been saved yet has no address to pay to, so nothing can have been sent with it.
+  const paidByOther = isPaid && !(keys && saved);
 
   return (
     <div className="stack">
@@ -361,8 +375,11 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
             <dt>To</dt>
             <dd className="mono">
               <a href={`${c.explorer}/address/${invoice.payee}`} target="_blank" rel="noreferrer">
-                {short(invoice.payee)}
+                {invoice.payee}
               </a>{" "}
+              <button className="linklike" type="button" onClick={() => void navigator.clipboard?.writeText(invoice.payee).then(() => setCopiedPayee(true))}>
+                {copiedPayee ? "Copied" : "Copy"}
+              </button>{" "}
               {before && <span className="tag ok">Paid before</span>}
             </dd>
           </div>
@@ -382,20 +399,21 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
             <dt>Status</dt>
             <dd>{isPaid ? <span className="tag ok">Paid</span> : expired ? <span className="tag bad">Expired</span> : <span className="tag">Open</span>}</dd>
           </div>
+          {isPaid && <PaidRows chainId={chainId} id={invoiceId} invoice={{ ...invoice, paid: true }} />}
         </dl>
       </section>
 
       {!isPaid && !expired && !before && <p className="notice">Make sure this link came from the person you're paying.</p>}
 
-      {registerError && !invoice.paid && (
+      {registerError && !isPaid && (
         <p className="notice warn">
-          {registerError} Don't send money yet. If you already did, use <a href={`/reclaim/${c.key}/${invoiceId}`}>reclaim</a>.
+          {registerError} If you already sent money, you can <a href={`/reclaim/${c.key}/${invoiceId}`}>take it back</a>.
         </p>
       )}
 
       {paidByOther && <p className="notice">This invoice is already paid. If you paid it, <a href={`/receipt/${c.key}/${invoiceId}`}>open your receipt</a> with your pay code.</p>}
 
-      {!invoice.paid && !expired && !keys && (
+      {!isPaid && !expired && !keys && (
         <section className="card">
           <h2>1. Your pay code</h2>
           <p>
@@ -427,7 +445,7 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
         </section>
       )}
 
-      {keys && !saved && (
+      {keys && !saved && !isPaid && (
         <section className="card">
           <h2>1. Save your pay code</h2>
           <p className="code mono" aria-label="Your pay code">
@@ -470,7 +488,7 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
             <div>
               <dt>It must receive</dt>
               <dd>
-                {fmtAmount(plan.fundAmount, c.tokenDecimals)} {c.tokenSymbol} <span className="muted">(invoice plus a 0.02 tip at most for whoever executes it)</span>
+                {fmtAmount(plan.fundAmount, c.tokenDecimals)} {c.tokenSymbol} <span className="muted">(the invoice, plus at most 0.02 for whoever completes the payment)</span>
               </dd>
             </div>
           </dl>
@@ -478,10 +496,10 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
           {c.live && registered !== "yes" && !quote && !noirTx ? (
             // Real money: don't offer a way to pay until an executor says it's watching this address.
             registered === "no" ? (
-              <p className="muted">Checking that an executor is ready to settle this payment…</p>
+              <p className="muted">Getting this payment ready…</p>
             ) : (
               <>
-                <p className="notice warn">No executor has confirmed this payment yet, so paying is switched off. Nothing has been sent.</p>
+                <p className="notice warn">Jaunt isn't ready to complete this payment yet, so paying is switched off. Nothing has been sent.</p>
                 <button
                   className="btn"
                   onClick={() => {
@@ -553,7 +571,6 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
                       <small>{confidential ? "NEAR Intents sees this address." : "NEAR Intents shows this address to anyone who looks up the swap."} If you use it for more than one payment, those payments can be linked.</small>
                     </label>
                   </details>
-                  <p className="muted small">Using Zodl? In CrossPay, choose USDT on BNB Chain, paste the Jaunt address, and enter exactly the amount above.</p>
                 </>
               )}
               {quote && !noirTx && <QuoteCard q={quote} />}
@@ -609,7 +626,7 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
                     : "Checking…"
               }
             />
-            <Step done={isPaid} active={Boolean(track.closed)} label="Invoice paid on chain" detail={paidByMe ? "The merchant has been paid." : duplicate ? (paidWith ? "Your other pay code already paid it" : "Another payment settled this invoice first") : expired ? "The due date passed first" : registered === "yes" ? "An executor is watching this address" : "Anyone can execute once funded"} />
+            <Step done={isPaid} active={Boolean(track.closed)} label="Invoice paid on chain" detail={paidByMe ? "The merchant has been paid." : duplicate ? (paidWith ? "Your other pay code already paid it" : "Another payment settled this invoice first") : expired ? "The due date passed first" : registered === "yes" ? "Jaunt pays the invoice as soon as the money arrives" : "Waiting for the money to arrive"} />
           </ol>
           {paidByMe && (
             <a className="btn primary" href={payPath(c.key, invoiceId, note, secret).replace("/pay/", "/receipt/")}>
@@ -649,7 +666,7 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
           )}
           {!isPaid && !expired && !tooLittle && (
             <p className="muted small">
-              Need the money back before it executes? <a href={`/reclaim/${c.key}/${invoiceId}`}>Reclaim with your pay code</a>.
+              Changed your mind before the invoice is paid? <a href={`/reclaim/${c.key}/${invoiceId}`}>Take it back</a> with your pay code.
             </p>
           )}
           {duplicate && (track.vaultBalance ?? 0n) > 0n && (
@@ -686,6 +703,14 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
       {error && <p className="notice danger">{error}</p>}
     </div>
   );
+}
+
+/** Why Jaunt won't settle a payment, as a sentence that says what to do. */
+function registerProblem(why = ""): string {
+  if (/already paid/.test(why)) return "This invoice has already been paid, so don't send any money.";
+  if (/past due/.test(why)) return "This invoice is past its due date, so it can't be paid. Don't send any money.";
+  if (/full/.test(why)) return "Jaunt is busy right now, so don't send any money yet. Try again in a few minutes.";
+  return "Jaunt couldn't get this payment ready, so don't send any money yet.";
 }
 
 function swapLabel(s: string): string {
