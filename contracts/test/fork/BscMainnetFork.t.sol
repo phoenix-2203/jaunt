@@ -5,6 +5,7 @@ import {Test, console} from "forge-std/Test.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {JauntFactory} from "../../contracts/JauntFactory.sol";
 import {InvoiceBook} from "../../contracts/InvoiceBook.sol";
+import {LinkBook} from "../../contracts/LinkBook.sol";
 
 /// @notice Runs Jaunt against real BSC-USD on a fork of BNB Smart Chain mainnet.
 ///         Skipped unless BSC_RPC_URL is set, so the default suite stays offline.
@@ -77,5 +78,35 @@ contract BscMainnetForkTest is Test {
         factory.execute(a, key);
         console.log("execute (deploy vault + transfer) gas:", g - gasleft());
         assertEq(BSC_USD.balanceOf(merchant), 10e18);
+    }
+
+    /// A link invoice through the factory that is live on mainnet, not a fresh copy of it.
+    function test_fork_payLinkInvoiceThroughLiveFactory() public {
+        JauntFactory live = JauntFactory(0x8914a780af469CbA642584FA70641474C4e24526);
+        LinkBook links = new LinkBook();
+        LinkBook.Terms memory t =
+            LinkBook.Terms(address(BSC_USD), merchant, 25e18, uint64(block.timestamp + 3 days), keccak256("o-2"));
+        uint256 id = links.idOf(t);
+        bytes32 receipt = links.receiptFor(id, key);
+        JauntFactory.Action memory a = JauntFactory.Action({
+            token: address(BSC_USD),
+            amount: 25e18,
+            maxTip: 0.02e18,
+            target: address(links),
+            data: abi.encodeCall(LinkBook.pay, (t, receipt)),
+            ref: receipt,
+            fallbackTo: merchant,
+            expiry: uint64(t.expiry + 90 days)
+        });
+        address vault = live.predict(a, key);
+        deal(address(BSC_USD), vault, 25.02e18);
+
+        uint256 g = gasleft();
+        vm.prank(executor);
+        live.execute(a, key);
+        console.log("execute (deploy vault + pay link invoice) gas:", g - gasleft());
+        assertEq(BSC_USD.balanceOf(merchant), 25e18);
+        assertEq(BSC_USD.balanceOf(executor), 0.02e18);
+        assertEq(links.receiptOf(id), receipt);
     }
 }
