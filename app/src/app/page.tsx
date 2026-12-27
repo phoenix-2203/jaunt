@@ -368,7 +368,7 @@ export default async function Home() {
               <summary>Is the payment private?</summary>
               <p>
                 Which Zcash wallet paid is hidden: the ZEC leaves the shielded pool and BNB Chain only sees NEAR Intents funding a one-time address. The invoice and its payment
-                are public, as a merchant needs. The swap's timing and amount can be matched, and anyone can look up which Jaunt address a NEAR Intents deposit paid.
+                are public, as a merchant needs. The swap's timing and amount can be matched. Strangers can't look up which invoice a ZEC deposit paid, but NEAR Intents sees the whole swap.
               </p>
             </details>
             <details>

@@ -81,8 +81,8 @@ Each one costs the payer 0.02 USDT for the relay, needs no BNB, and has to happe
 |---|---|
 | **Hidden** | Which Zcash wallet paid. The ZEC leaves the shielded pool; on BNB Chain the payment comes from NEAR Intents into a one-time address. |
 | **Public, by design** | The invoice: amount, merchant address, due date, and that it was paid. Only a hash of the merchant's note goes on chain. |
-| **Linkable** | The swap. NEAR Intents' ZEC deposit address is transparent (`t1…`, checked Dec 19, 2026), and anyone can ask 1Click which Jaunt address a deposit paid. Timing and amount can be matched. |
-| **Refund address** | Public, but one-time. 1Click's status for a deposit, which anyone can read, includes the Zcash refund address (checked Dec 26, 2026). Jaunt gives it a fresh shielded address made from the pay code, so it doesn't lead to the payer's other payments. A payer who types in their own address gives that up. |
+| **Linkable** | The swap. NEAR Intents' ZEC deposit address is transparent (`t1…`, checked Dec 19, 2026), so its amount and time are public and can be matched with the payout. In confidential mode, the default, 1Click won't say which Jaunt address a deposit paid; in normal mode anyone can ask. |
+| **Refund address** | Public, but one-time. In normal mode, 1Click's status for a deposit, which anyone can read, includes the Zcash refund address (checked Dec 26, 2026). In confidential mode it answers "not found". Jaunt gives it a fresh shielded address made from the pay code, so it doesn't lead to the payer's other payments. A payer who types in their own address gives that up. |
 | **Seen by services** | NEAR Intents sees the swap and the refund address. Jaunt's server sees page loads like any website; the executor never sees the payer's IP (requests go through the app). |
 
 Details in [PRIVACY.md](PRIVACY.md).
@@ -155,7 +155,7 @@ These are automated tests and an AI-assisted security review, not an audit.
 - The swap's timing and amount are public and can be matched (see above).
 - Taking money back as ZEC costs about $0.26 plus the swap's spread, and 1Click's minimum is about 1.08 USDT (quotes checked Dec 26, 2026). It ran with real money on Dec 26, 2026: 1.52 USDT became 0.00159923 ZEC (see [the numbers](#when-a-payment-goes-wrong)).
 - A refund to the one-time Zcash address is recovered by restoring its 24 words in a Zcash wallet. The address is checked against the library Zcash wallets use (`zcash_keys`); a real refund hasn't been restored yet.
-- 1Click's confidential mode would also hide the swap itself. One real payment has used it (invoice #3, Dec 27, 2026). It stays off by default until taking money back through it has been tried too. It doesn't hide the ZEC deposit or the USDT payout, which can still be matched by time and amount.
+- Payments use 1Click's confidential mode (two real ones so far, Dec 27, 2026): strangers can't look up which invoice a ZEC deposit paid. It doesn't hide the ZEC deposit or the USDT payout, which can still be matched by time and amount, and NEAR Intents still sees the swap. If NEAR Intents won't give a confidential quote, the payer is told and can choose normal mode. Money taken back as ZEC goes the normal way, because that's what has run with real money.
 - Merchant identity isn't verified. The pay page shows the payee address and tells payers to make sure the link came from the person they're paying. An address this browser has paid before gets a tick.
 - Credit swept to a merchant 90 days after the due date has no on-chain receipt check; the payer signs with the receipt key and the merchant checks the `FallbackCredit` event.
 - A pay code kept in the browser can be read by anyone with that device. Keeping it there is optional.
@@ -206,7 +206,7 @@ To deploy and run it yourself on BNB testnet or mainnet, follow [docs/DEPLOY.md]
 - A late payment taken back with real money.
 - A real payment from someone other than the builder.
 - Merchant notifications when an invoice is paid.
-- 1Click's confidential mode for every payment, once taking money back through it has been tried with real money.
+- Confidential mode for money taken back as ZEC, once it has been tried with real money.
 - Invoices that show who sent them, from an account the payer already knows.
 - Invoices in more BNB Chain stablecoins.
 - An outside audit, before suggesting anything beyond small amounts.
