@@ -266,6 +266,7 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
         <p className="notice">
           {result.sent ? `Sent back. ${fmtAmount(result.sent.amount, c.tokenDecimals)} ${c.tokenSymbol} went to ${short(result.sent.to)}.` : swap && c.live ? "Sent to NEAR Intents to become ZEC." : "Sent back."}{" "}
           {result.hash && <a href={`${c.explorer}/tx/${result.hash}`} target="_blank" rel="noreferrer" className="mono">{short(result.hash, 10)}</a>}
+          {!c.live && " With real money, this comes back as private ZEC."}
         </p>
       )}
       {swap && (
@@ -310,17 +311,17 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
                   You'll receive {fmtAmount(balance > RELAY_TIP ? balance - RELAY_TIP : 0n, c.tokenDecimals)} {c.tokenSymbol}. This address becomes publicly linked to the payment, so use a fresh one.
                 </small>
               </label>
-              {/* Test money only: this key is thrown away, so on mainnet it would lose the money. */}
-              {!c.live && !to && (
-                <div>
+              <div className="inline">
+                <button className="btn primary" disabled={busy || !canRelay} onClick={reclaim}>
+                  {busy ? "Signing and relaying…" : "Reclaim"}
+                </button>
+                {/* Test money only: this key is thrown away, so on mainnet it would lose the money. */}
+                {!c.live && !to && (
                   <button className="btn" type="button" onClick={() => setTo(privateKeyToAccount(generatePrivateKey()).address)}>
                     Use a throwaway address
                   </button>
-                </div>
-              )}
-              <button className="btn primary" disabled={busy || !canRelay} onClick={reclaim}>
-                {busy ? "Signing and relaying…" : "Reclaim"}
-              </button>
+                )}
+              </div>
             </>
           ) : (
             <>
