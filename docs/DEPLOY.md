@@ -31,7 +31,8 @@ The executor watches funded Jaunt addresses and pays their invoices. It needs it
 | `FACTORY_ADDRESS` | `Jaunt#JauntFactory` from step 1 |
 | `INVOICE_BOOK` | `Jaunt#InvoiceBook` from step 1 |
 | `LINK_BOOK` | optional: `LinkBook#LinkBook`, from `ignition/modules/LinkBook.ts`. Defaults to Jaunt's own deployment for the chain |
-| `INVOICE_TOKEN` | optional: the only token it runs payments and reclaims in. Defaults to BSC-USD on mainnet |
+| `INVOICE_TOKEN` | optional: the only token it runs payments and take-backs in. Defaults to BSC-USD on mainnet |
+| `LOGS_RPC_URLS` | optional: nodes for the record of payments, best at searching first, then ones with older blocks. Defaults to public nodes. The record is `payments.json`, next to `STORE_PATH`; it can always be rebuilt from the chain |
 | `EXECUTOR_PRIVATE_KEY` | the executor wallet's key |
 
 The blueprint uses a 1 GB disk (paid plan) so waiting payments survive restarts. On a free plan, remove the `disk` block: payments still go through, because the pay page re-registers every time a payer opens it, but a restart forgets payments nobody reopens.

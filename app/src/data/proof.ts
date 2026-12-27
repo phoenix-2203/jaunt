@@ -131,11 +131,11 @@ export const MEASURED = { payments: 6, fastestSeconds: 83, slowestSeconds: 204 }
 export const TESTS = {
   solidity: 58,
   invariants: 5,
-  node: 28,
+  node: 33,
   sdk: 21,
   app: 9,
   fuzzRuns: 512,
-  axeChecks: 2350,
+  axeChecks: 2500,
   command: "npm test --workspace contracts && npm test --workspace sdk",
   e2e: "./scripts/e2e-local.sh",
   rehearsal: "./scripts/e2e-rehearsal.sh",
