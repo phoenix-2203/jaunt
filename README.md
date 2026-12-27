@@ -2,7 +2,7 @@
 
 **Pay a BNB Chain invoice from shielded ZEC. The merchant gets USDT on chain, the money can only pay that invoice, the payer can get it back if anything goes wrong, and the payer can prove they paid.**
 
-A merchant creates an invoice on BNB Chain and sends a link. The payer opens it, saves a one-time pay code, and pays in ZEC from their shielded balance, with one click in Noir Wallet or by QR from any Zcash wallet. NEAR Intents swaps the ZEC into exactly the invoice amount of USDT and delivers it to a one-time Jaunt address made for this payment. The address can do only one thing, pay that invoice, and anyone may run it for a 0.02 USDT tip. If anything stalls, the pay code gets the money back. Later, the same code proves the payer paid, without showing a wallet.
+A merchant types an amount and an address, and gets a link to send: no wallet, no gas, and nothing on chain until it's paid. The payer opens it, saves a one-time pay code, and pays in ZEC from their shielded balance, with one click in Noir Wallet or by QR from any Zcash wallet. NEAR Intents swaps the ZEC into exactly the invoice amount of USDT and delivers it to a one-time Jaunt address made for this payment. The address can do only one thing, pay that invoice, and anyone may run it for a 0.02 USDT tip. If anything stalls, the pay code gets the money back. Later, the same code proves the payer paid, without showing a wallet.
 
 **Try it in two minutes, no wallet:** [jauntpay.vercel.app/app](https://jauntpay.vercel.app/app) → *Create a demo invoice* → *Open pay page* → *Make my pay code* → *Simulate the ZEC swap*. On BNB testnet, a simulator stands in for NEAR Intents; the executor pays the invoice about a minute later, then *Open my receipt* proves it, and *What if someone pays it again?* shows a second payment coming back. Developers: `./scripts/e2e-local.sh` runs the same flow on a local chain. **It also works with real money:** on Dec 26, 2026, shielded ZEC from Noir Wallet paid a 2 USDT invoice on BNB Smart Chain (see [status](#status), or run `npm run verify:mainnet`).
 
@@ -39,18 +39,17 @@ sequenceDiagram
   participant N as NEAR Intents 1Click
   participant V as Jaunt address (BNB Chain)
   participant X as Executor
-  participant B as InvoiceBook (BNB Chain)
+  participant B as LinkBook (BNB Chain)
 
-  M->>B: create(25 USDT, payee, due date, note hash)
-  M-->>P: pay link (note after #, never sent to a server)
+  M-->>P: pay link: 25 USDT, payee, due date, note hash (the note itself is after #, never sent to a server)
   P->>P: make pay code → reclaim key + receipt key
-  Note over P,V: Jaunt address = CREATE2(action "pay invoice #0", reclaim key)
+  Note over P,V: Jaunt address = CREATE2(action "pay this invoice", reclaim key)
   P->>N: quote: exactly 25.02 USDT to the Jaunt address, refunds to a one-time u1
   P->>Z: Noir sends exactly the quoted ZEC from shielded funds
   Z->>N: deposit
   N->>V: 25.02 BSC-USD
   X->>V: execute (anyone can; keeps ≤ 0.02 tip)
-  V->>B: pay(#0, receipt commitment)
+  V->>B: pay(the terms, receipt commitment): the invoice goes on chain, paid
   B-->>M: 25 USDT
   P->>B: later: prove the receipt by signing a check phrase
 ```
@@ -112,7 +111,7 @@ Deposit and intent addresses are an existing pattern (Daimo Pay, Relay, Eco). Wh
 
 | The track asks for | Where |
 |---|---|
-| A verifiable end-to-end ZEC flow with a meaningful connection to BNB Chain | Shielded ZEC → NEAR Intents → Jaunt address → `InvoiceBook.pay` on BNB Smart Chain. Five real payments and one rescue, with every transaction hash, are in [status](#status) and on the [proof page](https://jauntpay.vercel.app/proof). Check them with no keys: `npm run verify:mainnet` |
+| A verifiable end-to-end ZEC flow with a meaningful connection to BNB Chain | Shielded ZEC → NEAR Intents → Jaunt address → `LinkBook.pay` (or `InvoiceBook.pay` for invoices stored on chain) on BNB Smart Chain. Six real payments and one rescue, with every transaction hash, are in [status](#status) and on the [proof page](https://jauntpay.vercel.app/proof). Check them with no keys: `npm run verify:mainnet` |
 | Accessible demo or reproducible run instructions | [jauntpay.vercel.app](https://jauntpay.vercel.app/app) (testnet, no wallet needed); [Run it](#run-it); one-command browser walk |
 | GitHub repository with setup and integration instructions | This repo; [docs/DEPLOY.md](docs/DEPLOY.md); SDK in [`sdk/`](sdk) |
 | Verifiable evidence such as transaction hashes | [status](#status) and `app/src/data/proof.ts` (filled from real runs only) |
@@ -133,8 +132,8 @@ Deposit and intent addresses are an existing pattern (Daimo Pay, Relay, Eco). Wh
 | Check | Result | How to rerun |
 |---|---|---|
 | Contract tests | 58 pass, incl. 5 invariants over 512 random sequences each | `npm test --workspace contracts` |
-| Integration tests on a local chain | 19 pass (SDK parity, executor, race, policy, the 90-day fallback) | same |
-| SDK, executor and app unit tests | 16 + 2 + 9 pass | `npm test --workspace sdk`, `--workspace executor`, `--workspace app` |
+| Integration tests on a local chain | 26 pass (SDK parity, executor, race, policy, the 90-day fallback, link invoices) | same |
+| SDK, executor and app unit tests | 21 + 2 + 9 pass | `npm test --workspace sdk`, `--workspace executor`, `--workspace app` |
 | Real BSC-USD on a mainnet fork | 2 pass; paying an invoice through a new Jaunt address costs 317,427 gas | `BSC_RPC_URL=… npm run test:fork --workspace contracts` |
 | Browser walk | create, pay, execute, receipt, forged proof rejected, reclaim, wallet invoice; then two windows with two pay codes, a duplicate, too little, too much and too late | `./scripts/e2e-local.sh` |
 | Real testnet payments that go wrong | too little, too much and too late all come back through the live relay | `scripts/testnet-mistakes.mts` |
@@ -192,7 +191,7 @@ To deploy and run it yourself on BNB testnet or mainnet, follow [docs/DEPLOY.md]
 |---|---|
 | Contracts, SDK, executor, app | Built, tested, in CI |
 | BNB testnet contracts | **Live** (Dec 20, 2026): [JauntFactory](https://testnet.bscscan.com/address/0x29Fb927cb37689d3A28765fD656F152c96a5AFa0), [InvoiceBook](https://testnet.bscscan.com/address/0x1983b2FC083B3991E6AdF269adbC8b3C7CEd5CBF), [TestUSD](https://testnet.bscscan.com/address/0x885bdD9950805CB24e858319c6adAC0b6d07cb9f). Source verified on Sourcify, exact match ([factory](https://sourcify.dev/server/repo-ui/97/0x29Fb927cb37689d3A28765fD656F152c96a5AFa0), [book](https://sourcify.dev/server/repo-ui/97/0x1983b2FC083B3991E6AdF269adbC8b3C7CEd5CBF), [token](https://sourcify.dev/server/repo-ui/97/0x885bdD9950805CB24e858319c6adAC0b6d07cb9f)). Preflight passes: the factory's code matches this repo's production build |
-| Invoices with no transaction | **Live on testnet; deployed on mainnet, not yet used for a payment there** (Dec 27, 2026): [mainnet LinkBook](https://bscscan.com/address/0xce114BAcAe2C1A71A12ef14AcDF9d79B30d9271D) ([source verified](https://sourcify.dev/server/repo-ui/56/0xce114BAcAe2C1A71A12ef14AcDF9d79B30d9271D)), [testnet LinkBook](https://testnet.bscscan.com/address/0x44FAdB680A6f5FA735dEdC0e702DB7eebD0e4FEE), [source verified](https://sourcify.dev/server/repo-ui/97/0x44FAdB680A6f5FA735dEdC0e702DB7eebD0e4FEE). The invoice is a link: nothing to sign, no gas, and nothing on chain until it's paid. On testnet, a link invoice was [paid](https://testnet.bscscan.com/tx/0x1b432c88f7a07ee127648ecc264314374101ce45e45e7639aa5ba9f7747d4ab7) in one transaction (313,718 gas), and a second payment of it was [taken back](https://testnet.bscscan.com/tx/0x4f092785ac8b0f93ef3f650a503bdcaeca682d318074569c616cdf8463a701e4). The factory and vaults are unchanged |
+| Invoices with no transaction | **Live** (Dec 27, 2026), with a first real payment by the builder: [2.10 USDT](https://bscscan.com/tx/0xeb6ac9e87d53190668ccfb1958d329854662b87a12ece1b64897b87d89e147f8), 85 seconds after the Zcash transaction: [mainnet LinkBook](https://bscscan.com/address/0xce114BAcAe2C1A71A12ef14AcDF9d79B30d9271D) ([source verified](https://sourcify.dev/server/repo-ui/56/0xce114BAcAe2C1A71A12ef14AcDF9d79B30d9271D)), [testnet LinkBook](https://testnet.bscscan.com/address/0x44FAdB680A6f5FA735dEdC0e702DB7eebD0e4FEE), [source verified](https://sourcify.dev/server/repo-ui/97/0x44FAdB680A6f5FA735dEdC0e702DB7eebD0e4FEE). The invoice is a link: nothing to sign, no gas, and nothing on chain until it's paid. On testnet, a link invoice was [paid](https://testnet.bscscan.com/tx/0x1b432c88f7a07ee127648ecc264314374101ce45e45e7639aa5ba9f7747d4ab7) in one transaction (313,718 gas), and a second payment of it was [taken back](https://testnet.bscscan.com/tx/0x4f092785ac8b0f93ef3f650a503bdcaeca682d318074569c616cdf8463a701e4). The factory and vaults are unchanged |
 | Testnet end-to-end run | **Done**: invoice [created](https://testnet.bscscan.com/tx/0xce77881c59f7036367a9a789a3d4559c9607c14f4da5cbf9c44575c69ae5da2b), Jaunt address [funded](https://testnet.bscscan.com/tx/0x0fc79c2993a677107f5a443219d7608da3cb1ab930bb832711e738b4ca2e5eef) (simulator in place of NEAR Intents), invoice [paid by the executor](https://testnet.bscscan.com/tx/0x0181d233003b4f05f049c9435945d61a536ffef70c4012b4b9a1afa5f175f9f4), receipt proven on chain, a second payer [reclaimed through the relay](https://testnet.bscscan.com/tx/0x9dac5baefd946f965af0c9e4389a8cb3bdcf012e6ca032712f675750f22db9f8). Rerun: `scripts/testnet-smoke.mts` |
 | Hosted testnet demo | **Live**: [jauntpay.vercel.app](https://jauntpay.vercel.app), with the executor on its own server. Walked end to end in a browser on Dec 20, 2026: [swap simulated](https://testnet.bscscan.com/tx/0xe9fa76817655f57684a2fbfa49a010135e8c93dd9cdc432fde3eb4cb04665e81), invoice #2 paid by the executor, receipt proof valid, tampered proof rejected |
 | BNB Smart Chain mainnet contracts | **Live** (Dec 26, 2026): [JauntFactory](https://bscscan.com/address/0x8914a780af469CbA642584FA70641474C4e24526), [InvoiceBook](https://bscscan.com/address/0xd5b568f29b84069B6A7AAEAD12b95db4D2340A65). Same code as testnet. Source verified on Sourcify, exact match ([factory](https://sourcify.dev/server/repo-ui/56/0x8914a780af469CbA642584FA70641474C4e24526), [invoice book](https://sourcify.dev/server/repo-ui/56/0xd5b568f29b84069B6A7AAEAD12b95db4D2340A65)) |
