@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { CHAINS, isDeployed } from "@/lib/chains";
-import { MISTAKES, RESCUE, RUNS, TESTS } from "@/data/proof";
+import { LINK_PAYMENT, MISTAKES, RESCUE, RUNS, TESTS } from "@/data/proof";
 import { short } from "@/lib/format";
 
 const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
@@ -27,6 +27,12 @@ export default function ProofPage() {
                   <dt>{c.label}</dt>
                   <dd className="mono">
                     Factory <a href={`${c.explorer}/address/${c.factory}#code`}>{short(c.factory)}</a> · InvoiceBook <a href={`${c.explorer}/address/${c.book}#code`}>{short(c.book)}</a>
+                    {c.linkBook && (
+                      <>
+                        {" "}
+                        · LinkBook <a href={`${c.explorer}/address/${c.linkBook}#code`}>{short(c.linkBook)}</a>
+                      </>
+                    )}
                   </dd>
                 </div>
               ) : (
@@ -37,6 +43,13 @@ export default function ProofPage() {
               ),
             )}
           </dl>
+          <p className="small">
+            LinkBook settles invoices made with no transaction. Its first real payment was invoice {LINK_PAYMENT.name} on {fmtDay(LINK_PAYMENT.date)}, by the builder:{" "}
+            <a href={`${CHAINS[56].explorer}/tx/${LINK_PAYMENT.tx}`} className="mono">
+              {short(LINK_PAYMENT.tx, 8)}
+            </a>
+            . InvoiceBook settles the earlier ones, which were stored on chain when they were made.
+          </p>
           <p className="muted small">No owner, no admin, no upgrade path, no pause. The factory holds no pooled funds: each payment sits in its own address until it runs.</p>
         </section>
 

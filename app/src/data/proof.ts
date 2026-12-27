@@ -50,7 +50,20 @@ export const MISTAKES = [
   },
 ];
 
+/** The first real payment through LinkBook. */
+export const LINK_PAYMENT = { name: "#Z8UM-GTKB", date: "2026-12-27", tx: "0xeb6ac9e87d53190668ccfb1958d329854662b87a12ece1b64897b87d89e147f8" };
+
 export const RUNS: ProofRun[] = [
+  {
+    label: "An invoice made with no transaction, paid with real money for the first time: 2.10 USDT, through a confidential swap",
+    date: "2026-12-27",
+    chainId: 56,
+    zecTx: "cfe977b3ba8682943522dc00464a79c941ac7c08fdf484671f78ae6bc1b03a5f",
+    depositTx: "0x35ac77dcbff6a92b1e38da533ce4b69f0ca48b2a3feb5469c3cb79ee3be58e89",
+    executeTx: "0xeb6ac9e87d53190668ccfb1958d329854662b87a12ece1b64897b87d89e147f8",
+    invoiceId: "Z8UM-GTKB",
+    note: "Paid by the builder. A bot copied the executor's transaction for the 0.02 tip; the merchant still got exactly 2.10 USDT. The payment itself put the invoice on chain.",
+  },
   {
     label: "A confidential swap paid this 1.50 USDT invoice: looking up its deposit address at NEAR Intents finds nothing",
     date: "2026-12-27",
@@ -112,8 +125,8 @@ export const RUNS: ProofRun[] = [
   },
 ];
 
-/** From the Zcash transaction to the invoice being paid, for the five mainnet payments: 153, 83, 136, 204 and 84 seconds. */
-export const MEASURED = { payments: 5, fastestSeconds: 83, slowestSeconds: 204 };
+/** From the Zcash transaction to the invoice being paid, for the six mainnet payments: 153, 83, 136, 204, 84 and 85 seconds. */
+export const MEASURED = { payments: 6, fastestSeconds: 83, slowestSeconds: 204 };
 
 export const TESTS = {
   solidity: 58,
