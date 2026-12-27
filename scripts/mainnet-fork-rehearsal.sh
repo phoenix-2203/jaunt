@@ -7,6 +7,7 @@ set -euo pipefail
 set -m
 cd "$(dirname "$0")/.."
 LOGS=${LOGS:-$PWD/.e2e}; mkdir -p "$LOGS"
+rm -f "$LOGS/payments.json" # from another run's chain
 FORK=${BSC_FORK_URL:-https://bsc-rpc.publicnode.com}
 RPC=http://127.0.0.1:8547
 # Hardhat's well-known local accounts #0 and #1: deployer and executor on the fork only.

@@ -156,7 +156,7 @@ with sync_playwright() as p:
     assert req["refundTo"].lower() not in (body["vault"].lower(), body2["vault"].lower()), req
     expect(pg2.get_by_text("You'll receive about")).to_be_visible(timeout=30000)
     pg2.screenshot(path=os.environ.get("SHOTS_DIR", ".") + "/rehearsal-rescue.png", full_page=True)
-    pg2.get_by_role("button", name="Send it back as ZEC").click()
+    pg2.get_by_role("button", name="Take it back as ZEC").click()
     expect(pg2.get_by_text("Sent to NEAR Intents to become ZEC.")).to_be_visible(timeout=60000)
     assert balance(dep) == amount and balance(body2["vault"]) == 0, (balance(dep), balance(body2["vault"]))
 
@@ -173,7 +173,7 @@ with sync_playwright() as p:
         r = route.fetch(); assert r.ok, r.text()
         route.fulfill(status=422, content_type="application/json", body=json.dumps({"error": "reclaim reverted"}))
     pg2.route("**/api/reclaim", beaten)
-    pg2.get_by_role("button", name="Reclaim").click()
+    pg2.get_by_role("button", name="Take it back").click()
     expect(pg2.get_by_text(re.compile("^Sent "))).to_be_visible(timeout=60000)
     assert balance(home) == 24 * 10**18 - 2 * 10**16, balance(home)
     pg2.get_by_role("button", name="Show its 24 words").click()

@@ -22,14 +22,33 @@ with sync_playwright() as p:
     h = resp.headers
     assert "frame-ancestors 'none'" in h.get("content-security-policy", ""), "missing CSP"
     assert h.get("referrer-policy") == "no-referrer", "missing Referrer-Policy"
+    # The form waits until real money or a test has been picked, and nothing is picked for you.
+    expect(pg.get_by_role("radio", name="Test only")).to_have_attribute("aria-checked", "false")
+    expect(pg.get_by_label("Note for the payer")).to_have_count(0)
+    pg.get_by_role("radio", name="Real money").click()
+    expect(pg.get_by_text("This link asks for real USDT.")).to_be_visible()
+    pg.get_by_role("radio", name="Test only").click()
     pg.get_by_label("Note for the payer").fill("Logo design, invoice 118")
     pg.get_by_role("button", name="Create a demo invoice").click()
-    expect(pg.get_by_text(re.compile(r"Invoice #[2-9A-Z]{4}-[2-9A-Z]{4} is ready"))).to_be_visible(timeout=60000)
+    expect(pg.get_by_text("This is a test link. Your client can't pay you real money with it.")).to_be_visible(timeout=60000)
+    assert "They pay in ZEC" not in pg.locator("section.card").first.inner_text(), "a test link must not promise money"
+    expect(pg.get_by_text(re.compile(r"Test invoice #[2-9A-Z]{4}-[2-9A-Z]{4} is ready"))).to_be_visible(timeout=60000)
     pg.screenshot(path=f"{SHOTS}/1-created.png", full_page=True)
     link = pg.get_by_label("Pay link", exact=True).inner_text()
     pg.get_by_role("link", name="Open pay page").click()
     assert "#n=" in pg.url and "?n=" not in pg.url, f"note must ride in the fragment: {pg.url}"
     expect(pg.get_by_text("matches the invoice")).to_be_visible(timeout=20000)
+    # The whole address of whoever gets paid, and a way to copy it.
+    payee = pg.locator("dt", has_text="To").first.locator("xpath=following-sibling::dd").locator("a").inner_text()
+    assert re.fullmatch("0x[0-9a-fA-F]{40}", payee), payee
+    pg.get_by_role("button", name="Copy", exact=True).click()
+    assert pg.evaluate("navigator.clipboard.readText()") == payee
+    # Somebody else has the same page open, and has only just made a code. They'll see it turn to Paid.
+    watch = b.new_context()
+    w1, w2 = watch.new_page(), watch.new_page()
+    for w in (w1, w2): w.goto(pg.url)
+    w2.get_by_role("button", name="Make my pay code").click(timeout=20000)
+    expect(w1.locator(".tag", has_text="Open")).to_be_visible(timeout=20000)
     pg.get_by_role("button", name="Make my pay code").click()
     code = pg.get_by_label("Your pay code").inner_text()
     assert code.startswith("jaunt2-")
@@ -40,6 +59,12 @@ with sync_playwright() as p:
     expect(pg.get_by_role("link", name="Open my receipt")).to_be_visible(timeout=90000)
     pg.screenshot(path=f"{SHOTS}/4-paid.png", full_page=True)
     url = pg.url
+    for w in (w1, w2):
+        expect(w.locator(".tag.ok", has_text="Paid")).to_be_visible(timeout=20000)
+        expect(w.get_by_text("This invoice is already paid.")).to_be_visible()
+        expect(w.get_by_role("button", name=re.compile("Make my pay code|I saved it"))).to_have_count(0)
+        assert "/tx/0x" in w.locator("dt", has_text="Transaction").locator("xpath=following-sibling::dd").locator("a").get_attribute("href", timeout=20000)
+    watch.close()
     # The merchant's list on /app shows the invoice as paid.
     pm = ctx.new_page()
     pm.goto(f"{BASE}/app")
@@ -52,6 +77,26 @@ with sync_playwright() as p:
     p2.locator("input[type=file]").set_input_files(dl.value.path())
     expect(p2.get_by_text("1 invoice opened.")).to_be_visible()
     expect(p2.locator(".tag.ok", has_text="Paid").first).to_be_visible(timeout=20000)
+    # The same, long after: the browser can't find a payment this old itself, so it comes from the executor's record.
+    import json, urllib.request
+    urllib.request.urlopen(urllib.request.Request(os.environ.get("RPC_URL", "http://127.0.0.1:8545"), json.dumps({"jsonrpc": "2.0", "id": 1, "method": "hardhat_mine", "params": ["0x1770", "0x0"]}).encode(), {"content-type": "application/json"})).read()
+    pm.wait_for_timeout(7000)  # the executor reads new blocks every 5 seconds
+    asked = []
+    for missing in (False, True):
+        p3 = b.new_context().new_page()
+        p3.on("request", lambda r: "/api/payment" in r.url and asked.append(r.url))
+        if missing: p3.route("**/api/payment**", lambda r: r.fulfill(status=404, content_type="application/json", body="{}"))
+        p3.goto(f"{BASE}/app")
+        p3.locator("input[type=file]").set_input_files(dl.value.path())
+        p3.get_by_text("Receipt", exact=True).click(timeout=20000)
+        if missing: expect(p3.get_by_text("Payment date and transaction not available.")).to_be_visible(timeout=20000)
+        else: expect(p3.locator("dt", has_text="Paid on")).to_be_visible(timeout=20000)
+        with p3.expect_download(timeout=30000) as got: p3.get_by_role("button", name="Download PDF").click()
+        made = got.value.path().read_bytes()
+        assert (b"(Payment date and transaction not available.) Tj" in made) == missing, "a receipt never leaves it out silently"
+        assert bool(re.search(rb"\(0x[0-9a-f]{64}\) Tj", made)) != missing, "the transaction is on it"
+        p3.context.close()
+    assert asked, "the record was used"
     p2.get_by_role("link", name="Pay link").first.click()
     expect(p2.get_by_text("matches the invoice")).to_be_visible(timeout=20000)
     # A damaged link is refused, never read as another address.
@@ -68,10 +113,20 @@ with sync_playwright() as p:
         with pg.expect_download(timeout=30000) as got: pg.get_by_role("button", name=button).click()
         made = got.value.path().read_bytes()
         assert made.startswith(start) and len(made) > 20000, (button, len(made))
+        if start == b"%PDF-1.4": pdf = made
         if start == b"%PDF-1.4": assert b"(Logo design, invoice 118) Tj" in made and b"(TESTNET RECEIPT." in made, "the PDF has the note and says it's testnet"
+    # The code on a receipt opens a page that says it's a receipt, with the payment. It doesn't cry "replay".
+    code_url = re.search(rb"/URI \((http[^)]*/verify/[^)]*)\)", pdf).group(1).decode()
+    scan = b.new_context().new_page()
+    scan.goto(code_url)
+    expect(scan.get_by_text("This is a receipt, so anyone with a copy can open this page.")).to_be_visible(timeout=20000)
+    expect(scan.locator("dt", has_text="Transaction")).to_be_visible(timeout=20000)
+    assert "replayed" not in scan.locator("main").inner_text()
+    scan.context.close()
     pg.get_by_role("button", name="Make a proof link").click()
     pg.get_by_role("link", name="Open it").click()
     expect(pg.get_by_text("Valid", exact=True)).to_be_visible(timeout=20000)
+    expect(pg.get_by_text("An old phrase could be a replayed proof.")).to_be_visible()
     pg.screenshot(path=f"{SHOTS}/5-verified.png", full_page=True)
     proof = pg.url
     # Tampered phrase must fail.
@@ -103,7 +158,7 @@ with sync_playwright() as p:
     pg3.goto(url.replace("/pay/", "/reclaim/").split("#")[0])
     pg3.get_by_label("Your pay code").fill(code_b)
     pg3.get_by_role("button", name="Use pay code").click()
-    expect(pg3.get_by_text("There's nothing to reclaim")).to_be_visible(timeout=20000)
+    expect(pg3.get_by_text("There's nothing to take back")).to_be_visible(timeout=20000)
     vault = pg3.locator("a[href*='/address/0x']").first.get_attribute("href").rsplit("/", 1)[1]
     amount = 7 * 10**18
     data = "0x40c10f19" + vault[2:].lower().rjust(64, "0") + hex(amount)[2:].rjust(64, "0")
@@ -115,9 +170,9 @@ with sync_playwright() as p:
     pg3.get_by_role("button", name="Use pay code").click()
     expect(pg3.get_by_text("After that, it can go to the merchant.")).to_be_visible()
     pg3.get_by_label("Your BNB Chain address").fill(refund_to)
-    pg3.get_by_role("button", name="Reclaim").click()
+    pg3.get_by_role("button", name="Take it back").click()
     try:
-        expect(pg3.get_by_text("Sent back.")).to_be_visible(timeout=60000)
+        expect(pg3.get_by_text("Taken back.")).to_be_visible(timeout=60000)
     except AssertionError:
         pg3.screenshot(path=f"{SHOTS}/fail-reclaim.png", full_page=True)
         print("page errors:", errors)
@@ -153,13 +208,14 @@ with sync_playwright() as p:
     sent = []
     pw.expose_function("noteCall", lambda m: sent.append(m))
     pw.evaluate("(() => { const r = window.ethereum.request; window.ethereum.request = (a) => { window.noteCall(a.method); return r(a); }; })()")
+    pw.get_by_role("radio", name="Test only").click()
     pw.get_by_role("button", name="Get my link").click()
     expect(pw.get_by_text("Enter the BNB Chain address where you want to be paid.")).to_be_visible()
     pw.get_by_role("button", name="Use my wallet's address").click()
     expect(pw.get_by_label("Your BNB Chain address")).to_have_value(re.compile("^0x[0-9a-fA-F]{40}$"), timeout=20000)
     pw.get_by_label("Amount (tUSDT)").fill("12.50")
     pw.get_by_role("button", name="Get my link").click()
-    expect(pw.get_by_text(re.compile(r"Invoice #[2-9A-Z]{4}-[2-9A-Z]{4} is ready"))).to_be_visible(timeout=60000)
+    expect(pw.get_by_text(re.compile(r"Test invoice #[2-9A-Z]{4}-[2-9A-Z]{4} is ready"))).to_be_visible(timeout=60000)
     assert not [m for m in sent if "send" in m.lower() or "sign" in m.lower()], sent
     pw.get_by_role("link", name="Open pay page").click()
     expect(pw.get_by_text("12.50 tUSDT")).to_be_visible(timeout=20000)
@@ -178,6 +234,23 @@ with sync_playwright() as p:
     expect(pw.get_by_text(f"take it back before {last_day}")).to_be_visible()
     expect(pw.get_by_role("button", name="Simulate the ZEC swap")).to_have_count(0)
     pw.screenshot(path=f"{SHOTS}/9-past-due.png", full_page=True)
+
+    # The Build page: a failed read clears the last answer, and a link invoice works.
+    bp = b.new_context().new_page()
+    bp.on("pageerror", lambda e: errors.append(str(e)))
+    bp.goto(f"{BASE}/build")
+    fact = lambda name: bp.locator("dt", has_text=name).locator("xpath=following-sibling::dd").first
+    expect(fact("Invoice")).to_contain_text("25 tUSDT", timeout=20000)
+    expect(fact("Jaunt address")).to_contain_text(re.compile("0x[0-9a-fA-F]{40}"), timeout=20000)
+    for text, why in ((bad[:-9] + ("A" if bad[-9] != "A" else "B") + bad[-8:], "incomplete or damaged"), ("999999", "doesn't exist on testnet"), ("hello", "isn't a testnet pay link"), (bad.replace("bsc-testnet", "bsc"), "for real money")):
+        bp.get_by_label("Test pay link").fill(text)
+        expect(bp.get_by_text(why)).to_be_visible(timeout=20000)
+        expect(fact("Jaunt address")).to_have_text("None")
+        expect(bp.get_by_label("Quote request")).to_have_count(0)
+    bp.get_by_label("Test pay link").fill(url)
+    expect(fact("Invoice")).to_contain_text("paid", timeout=20000)
+    expect(bp.get_by_label("Quote request")).to_be_visible()
+    bp.context.close()
 
     # Accessibility (axe-core, WCAG 2 A/AA) and phone overflow on every page, light and dark.
     axe = os.path.join(os.path.dirname(__file__), "..", "node_modules", "axe-core", "axe.min.js")
@@ -220,4 +293,4 @@ with sync_playwright() as p:
     assert sw <= 375, f"phone page overflows: scrollWidth {sw}"
     assert not errors, f"console errors: {errors}"
     b.close()
-    print("e2e: invoice created, paid through the executor, receipt proven, tampering rejected, reclaim relayed, an invoice made with no transaction or signature, its backup opened elsewhere, a damaged link refused")
+    print("e2e: invoice created, paid through the executor, receipt proven, receipt found again 6,000 blocks later, an open page turned to Paid by itself, tampering rejected, money taken back, an invoice made with no transaction or signature, its backup opened elsewhere, a damaged link refused")

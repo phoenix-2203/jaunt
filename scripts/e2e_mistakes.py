@@ -57,8 +57,8 @@ def take_back(pg, expect_amount):
     """On the reclaim page: a throwaway address, then the relay sends the money there. Returns the address."""
     pg.get_by_role("button", name="Use a throwaway address").click(timeout=20000)
     to = pg.get_by_label("Your BNB Chain address").input_value()
-    pg.get_by_role("button", name="Reclaim").click()
-    expect(pg.get_by_text("Sent back.")).to_be_visible(timeout=60000)
+    pg.get_by_role("button", name="Take it back").click()
+    expect(pg.get_by_text("Taken back.")).to_be_visible(timeout=60000)
     assert balance(to) == expect_amount, (balance(to), expect_amount)
     return to
 

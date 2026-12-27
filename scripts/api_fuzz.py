@@ -47,6 +47,9 @@ for route in ["/api/quote", "/api/simulate", "/api/demo-invoice", "/api/register
 for q in ["", "?depositAddress=", "?depositAddress=../../etc", "?depositAddress=" + "a" * 500]:
     s, body = call("GET", APP + "/api/status" + q)
     check(f"GET /api/status{q[:30]}", s, body)
+for q in ["", "?chain=bsc", "?chain=eth&id=1", "?chain=bsc-testnet&id=abc", "?chain=bsc-testnet&id=" + "A" * 88, "?chain=bsc-testnet&id=99999999", "?chain=bsc-testnet&id=" + "9" * 200]:
+    s, body = call("GET", APP + "/api/payment" + q)
+    check(f"GET /api/payment{q[:40]}", s, body)
 for q in ["?usd=0", "?usd=-1", "?usd=NaN", "?usd=1e400", "?usd=99999"]:
     s, body = call("GET", APP + "/api/rate" + q)
     check(f"GET /api/rate{q}", s, body)
@@ -54,6 +57,10 @@ for p in ["/pay/bsc-testnet/abc", "/pay/eth/1", "/receipt/bsc-testnet/9999999999
     s, body = call("GET", APP + p)
     if s >= 500:
         failures.append(f"GET {p}: {s}")
+for q in ["/payments/", "/payments/0x12/1", "/payments/0x" + "00" * 20 + "/x", "/payments/0x" + "00" * 20 + "/" + "9" * 78, "/payments/../intents"]:
+    s, body = call("GET", EXE + q)
+    if s != 404:
+        failures.append(f"executor GET {q[:40]}: {s}")
 for path, b in [("/intents", {}), ("/intents", {"reclaimKey": A, "action": {"token": "x"}}), ("/reclaim", {"reclaimKey": A, "sig": "0x12"}), ("/reclaim", {})]:
     s, body = call("POST", EXE + path, b)
     if s >= 500:
