@@ -35,6 +35,15 @@
       "zcashTx": "59a59a9220523a20ab16b50a6c8a308aa517e3c51f3c8d78cb625081b4e60494",
       "deliveryTx": "0x236377c0413f451d5b3e899aa79ca0bf91b31322c8f70c29c9869e71f7ea1fa9",
       "payTx": "0xb636186ef9b9bdbd3b0fd4a13a99b982ac4c2bd331e63a46e207f85c260b3ddf"
+    },
+    {
+      "label": "Paid with a confidential swap: NEAR Intents shows it to nobody but the payer (Dec 27, 2026)",
+      "invoiceId": 3,
+      "depositAddress": "t1cb1WjfdU9UXWDVXqzgmaXzLL1bP2sf7iC",
+      "zcashTx": "5776d92ef17406cd86a394b9c2f596577526c19363ce14b2e3c260e64460a7ae",
+      "deliveryTx": "0x781e411aa7790f19c6f1fd4d10c8856b4ded76914010d9343689821d0b47e8cb",
+      "payTx": "0x9119bb7fe43f9efb530e2eca80f6f828c6ecb23c21719e9b46f980e1eff85459",
+      "confidential": true
     }
   ],
   "rescues": [
