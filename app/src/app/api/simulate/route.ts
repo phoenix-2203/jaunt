@@ -1,6 +1,6 @@
 import { isAddress, type Address } from "viem";
 import { CHAINS, isDeployed } from "@/lib/chains";
-import { erc20Abi, planInvoicePayment, publicClient, readInvoice, vaultCodeHash } from "@/lib/invoice";
+import { isInvoiceRef, erc20Abi, planInvoicePayment, publicClient, readInvoice, vaultCodeHash } from "@/lib/invoice";
 import { simulatorWallet } from "@/lib/simulator";
 import { bad, clientKey, json, limited, ruleFrom } from "@/lib/server";
 
@@ -11,11 +11,11 @@ export async function POST(req: Request) {
   const w = simulatorWallet();
   if (!isDeployed(c) || !w) return bad("The testnet simulator isn't configured.", 503);
   const b = (await req.json().catch(() => null)) as Record<string, string> | null;
-  if (!b || !/^\d+$/.test(b.invoiceId ?? "")) return bad("invoiceId must be a number.");
+  if (!b || !isInvoiceRef(b.invoiceId)) return bad("invoiceId must be an invoice number or a link's code.");
   if (!isAddress(b.reclaimKey ?? "") || !isAddress(b.receiptKey ?? "")) return bad("reclaimKey and receiptKey must be addresses.");
   const rule = ruleFrom(b.rule, c.id);
   if (!rule) return bad("This pay code can't be used on this network.");
-  const invoice = await readInvoice(c, c.book, BigInt(b.invoiceId)).catch(() => null);
+  const invoice = await readInvoice(c, b.invoiceId).catch(() => null);
   if (!invoice) return bad("No such invoice.", 404);
   // A paid invoice can be paid again here, to show what happens to the second payment: it lands at the second
   // payer's own address and can't reach the merchant. A tighter limit, per visitor and for everyone, since nothing settles it.
@@ -24,7 +24,6 @@ export async function POST(req: Request) {
   const plan = planInvoicePayment({
     factory: c.factory,
     codeHash: await vaultCodeHash(c, c.factory),
-    book: c.book,
     invoice,
     keys: { reclaimKey: b.reclaimKey as Address, receiptKey: b.receiptKey as Address, rule },
   });

@@ -5,7 +5,7 @@ import { keccak256, stringToHex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { receiptFor, receiptProofInnerHash } from "@jaunt/sdk";
 import { CHAINS, isDeployed } from "@/lib/chains";
-import { readInvoice, type Invoice } from "@/lib/invoice";
+import { invoiceName, readInvoice, type Invoice } from "@/lib/invoice";
 import { fmtAmount, fmtDate, short } from "@/lib/format";
 import { codeThatPaid } from "@/lib/codestore";
 import { usePayCodes } from "@/components/usePayCodes";
@@ -20,7 +20,7 @@ export function Receipt({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
   const [proof, setProof] = useState("");
 
   useEffect(() => {
-    if (isDeployed(c)) readInvoice(c, c.book, BigInt(invoiceId)).then(setInvoice).catch(() => undefined);
+    if (isDeployed(c)) readInvoice(c, invoiceId).then(setInvoice).catch(() => undefined);
   }, [c, invoiceId]);
 
   if (!isDeployed(c)) return <p className="notice danger">Jaunt isn't deployed on {c.label} yet.</p>;
@@ -38,14 +38,14 @@ export function Receipt({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
     if (!keys || !isDeployed(c)) return;
     const text = challenge.trim() || `receipt check ${new Date().toISOString().slice(0, 10)}`;
     const ch = keccak256(stringToHex(text));
-    const sig = await privateKeyToAccount(keys.receiptPrivateKey).signMessage({ message: { raw: receiptProofInnerHash(BigInt(c.id), c.book, invoice!.id, ch) } });
+    const sig = await privateKeyToAccount(keys.receiptPrivateKey).signMessage({ message: { raw: receiptProofInnerHash(BigInt(c.id), invoice!.book, invoice!.id, ch) } });
     setProof(`${window.location.origin}/verify/${c.key}/${invoiceId}?c=${encodeURIComponent(text)}&s=${sig}`);
   }
 
   return (
     <div className="stack">
       <section className="card">
-        <p className="eyebrow">Receipt · invoice #{invoiceId} on {c.label}</p>
+        <p className="eyebrow">Receipt · invoice {invoiceName(invoiceId)} on {c.label}</p>
         {mine ? (
           <>
             <p className="amount">{fmtAmount(invoice.amount, c.tokenDecimals)} {c.tokenSymbol}</p>

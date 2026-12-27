@@ -42,6 +42,21 @@ export async function ruleForNewCodes(c: JauntChain): Promise<FallbackRule> {
   }
 }
 
+/**
+ * Whether link invoices can be offered on a chain: its executor must know LinkBook, or a payment would land and
+ * nobody would settle it. Until then the app makes invoices the old way, with a transaction.
+ */
+export async function linksReady(c: JauntChain): Promise<boolean> {
+  if (!c.linkBook || !c.executorUrl) return false;
+  try {
+    const r = await fetch(`${c.executorUrl}/health`, { next: { revalidate: 30 }, signal: AbortSignal.timeout(3000) });
+    const h = (await r.json()) as { ok?: boolean; linkBook?: string | null };
+    return Boolean(h.ok && h.linkBook?.toLowerCase() === c.linkBook.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
 /** JSON response that serialises bigint as decimal strings. */
 export function json(v: unknown, init?: ResponseInit & { maxAge?: number }): Response {
   const headers = new Headers(init?.headers);

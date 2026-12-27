@@ -1,5 +1,5 @@
 import "server-only";
-import { invoiceBookAbi } from "@jaunt/sdk";
+import { invoiceBookAbi, linkBookAbi } from "@jaunt/sdk";
 import { CHAINS, isDeployed } from "./chains";
 import { publicClient, readInvoice } from "./invoice";
 import { getRate, type Rate } from "./rate";
@@ -20,9 +20,14 @@ export async function getBoard(): Promise<BoardData> {
     if (!isDeployed(c)) continue;
     const n = await publicClient(c).readContract({ address: c.book, abi: invoiceBookAbi, functionName: "count" }).catch(() => 0n);
     invoices += Number(n);
+    if (c.linkBook) {
+      const settled = Number(await publicClient(c).readContract({ address: c.linkBook, abi: linkBookAbi, functionName: "paidCount" }).catch(() => 0n));
+      invoices += settled;
+      paid[c.live ? "mainnet" : "testnet"] += settled;
+    }
     const now = BigInt(Math.floor(Date.now() / 1000));
     for (let i = n - 1n; i >= 0n; i--) {
-      const inv = await readInvoice(c, c.book, i).catch(() => undefined);
+      const inv = await readInvoice(c, String(i)).catch(() => undefined);
       if (!inv) continue;
       if (inv.paid) paid[c.live ? "mainnet" : "testnet"]++;
       if (rows.length >= 5) continue;

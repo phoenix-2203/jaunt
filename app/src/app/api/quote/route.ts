@@ -1,7 +1,7 @@
 import { isAddress, type Address } from "viem";
 import { zecToBscQuoteBody } from "@jaunt/sdk";
 import { CHAINS, isDeployed } from "@/lib/chains";
-import { planInvoicePayment, readInvoice, vaultCodeHash } from "@/lib/invoice";
+import { isInvoiceRef, planInvoicePayment, readInvoice, vaultCodeHash } from "@/lib/invoice";
 import { bad, clientKey, json, limited, quoteSwap, ruleFrom } from "@/lib/server";
 
 /**
@@ -15,14 +15,14 @@ export async function POST(req: Request) {
   if (!b) return bad("Send JSON.");
   const c = CHAINS[56];
   if (!isDeployed(c)) return bad("Jaunt isn't deployed on BNB Smart Chain yet.", 503);
-  if (!/^\d+$/.test(b.invoiceId ?? "")) return bad("invoiceId must be a number.");
+  if (!isInvoiceRef(b.invoiceId)) return bad("invoiceId must be an invoice number or a link's code.");
   if (!isAddress(b.reclaimKey ?? "") || !isAddress(b.receiptKey ?? "")) return bad("reclaimKey and receiptKey must be addresses.");
   const rule = ruleFrom(b.rule, c.id);
   if (!rule) return bad("This pay code can't be used on this network.");
   const refundTo = String(b.refundTo ?? "").trim();
   if (!/^(u1|t1|t3)[0-9a-zA-Z]{20,}$/.test(refundTo)) return bad("refundTo must be a Zcash address (u1… or t1…).");
 
-  const invoice = await readInvoice(c, c.book, BigInt(b.invoiceId)).catch(() => null);
+  const invoice = await readInvoice(c, b.invoiceId).catch(() => null);
   if (!invoice) return bad("No such invoice.", 404);
   if (invoice.paid) return bad("This invoice is already paid.", 409);
   const now = BigInt(Math.floor(Date.now() / 1000));
@@ -33,7 +33,6 @@ export async function POST(req: Request) {
   const plan = planInvoicePayment({
     factory: c.factory,
     codeHash: await vaultCodeHash(c, c.factory),
-    book: c.book,
     invoice,
     keys: { reclaimKey: b.reclaimKey as Address, receiptKey: b.receiptKey as Address, rule },
   });

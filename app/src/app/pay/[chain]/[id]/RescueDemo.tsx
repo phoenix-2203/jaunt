@@ -12,15 +12,14 @@ import { browserStores, keepCode, keptCodes } from "@/lib/codestore";
  * Testnet only. Pays an already paid invoice again, as a second payer with their own pay code, so anyone can
  * see where that money goes and take it back. Nothing here runs on mainnet.
  */
-export function RescueDemo({ invoice, codeHash, rule }: { invoice: Invoice; codeHash: Hex; rule: FallbackRule }) {
+export function RescueDemo({ id, invoice, codeHash, rule }: { id: string; invoice: Invoice; codeHash: Hex; rule: FallbackRule }) {
   const c = CHAINS[97];
-  const id = invoice.id.toString();
   const [vault, setVault] = useState<Address>();
   const [held, setHeld] = useState<bigint>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const vaultOf = (keys: Parameters<typeof planInvoicePayment>[0]["keys"]) => planInvoicePayment({ factory: c.factory!, codeHash, book: c.book!, invoice, keys }).vault;
+  const vaultOf = (keys: Parameters<typeof planInvoicePayment>[0]["keys"]) => planInvoicePayment({ factory: c.factory!, codeHash, invoice, keys }).vault;
   const read = (v: Address) => publicClient(c).readContract({ address: invoice.token, abi: erc20Abi, functionName: "balanceOf", args: [v] });
 
   // Coming back to the page with a second payment still waiting: show it instead of offering another.

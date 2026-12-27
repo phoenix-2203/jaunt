@@ -6,9 +6,10 @@ import QRCode from "qrcode";
 import { getNoirWallet } from "@noir-wallet/sdk";
 import { assertQuote, jauntFactoryViewAbi, newPayKeys, ONE_CLICK_ASSETS, payKeysFromCode, receiptFor, refundWalletFromCode, zip321Uri, type FallbackRule, type OneClickQuote, type OneClickQuoteResponse, type PayKeys } from "@jaunt/sdk";
 import { CHAINS, isDeployed } from "@/lib/chains";
-import { erc20Abi, memoHash, planInvoicePayment, publicClient, readInvoice, RELAY_TIP, vaultCodeHash, type Invoice, type PayPlan } from "@/lib/invoice";
+import { erc20Abi, invoiceName, noteMatches, planInvoicePayment, publicClient, readInvoice, RELAY_TIP, vaultCodeHash, type Invoice, type PayPlan } from "@/lib/invoice";
 import { fmtAmount, fmtDate, fmtDuration, short } from "@/lib/format";
 import { browserStores, codeThatPaid, keepCode, keptCodes, setTabCode, tabCode, type KeptCode } from "@/lib/codestore";
+import { paidBefore, rememberPayee } from "@/lib/payees";
 import { swapStatus, wantsConfidential } from "@/lib/swap";
 import { CodePicker } from "@/components/CodePicker";
 import { RescueDemo } from "./RescueDemo";
@@ -19,9 +20,12 @@ type Track = { swap?: string; vaultBalance?: bigint; closed?: boolean; paid?: bo
 export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97; invoiceId: string; newCodeRule: FallbackRule }) {
   const c = CHAINS[chainId];
   const [note, setNote] = useState("");
+  const [secret, setSecret] = useState("");
   useEffect(() => {
     // Note is in the fragment (#n=…); older links used ?n=.
-    const h = new URLSearchParams(window.location.hash.slice(1)).get("n");
+    const hash = new URLSearchParams(window.location.hash.slice(1));
+    const h = hash.get("n");
+    setSecret(hash.get("k") ?? "");
     const q = new URLSearchParams(window.location.search).get("n");
     setNote((h ?? q ?? "").slice(0, 140));
   }, []);
@@ -56,9 +60,9 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
   useEffect(() => {
     if (!isDeployed(c)) return setError(`Jaunt isn't deployed on ${c.label} yet.`);
     let live = true;
-    Promise.all([readInvoice(c, c.book, BigInt(invoiceId)), vaultCodeHash(c, c.factory)])
+    Promise.all([readInvoice(c, invoiceId), vaultCodeHash(c, c.factory)])
       .then(([inv, h]) => live && (setInvoice(inv), setCodeHash(h)))
-      .catch(() => live && setError("This invoice doesn't exist on chain."));
+      .catch(() => live && setError(/^\d+$/.test(invoiceId) ? "This invoice doesn't exist on chain." : "This link is incomplete or damaged. Ask the person who sent it for a new one. Don't send anything."));
     return () => {
       live = false;
     };
@@ -96,7 +100,7 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
 
   const plan: PayPlan | undefined = useMemo(() => {
     if (!invoice || !codeHash || !keys || !isDeployed(c)) return undefined;
-    return planInvoicePayment({ factory: c.factory, codeHash, book: c.book, invoice, keys });
+    return planInvoicePayment({ factory: c.factory, codeHash, invoice, keys });
   }, [invoice, codeHash, keys, c]);
 
   // A quote you may already have paid: show it again rather than issue a new deposit address. Only ever for this code's own address.
@@ -113,7 +117,7 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
     keepCode(chainId, invoiceId, browserStores(), keys.code, { quote: { ...quote, noirTx: noirTx || undefined } });
   }, [quote, noirTx, plan, keys, chainId, invoiceId]);
 
-  const noteOk = note ? invoice && memoHash(note) === invoice.memo : undefined;
+  const noteOk = note ? invoice && noteMatches(invoice, note, secret) : undefined;
   const now = Math.floor(Date.now() / 1000);
   const expired = invoice ? Number(invoice.expiry) <= now : false;
 
@@ -273,7 +277,7 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
     const [bal, closed, inv, swap] = await Promise.all([
       pc.readContract({ address: invoice.token, abi: erc20Abi, functionName: "balanceOf", args: [plan.vault] }).catch(() => undefined),
       pc.readContract({ address: c.factory, abi: jauntFactoryViewAbi, functionName: "closed", args: [plan.vault] }).catch(() => undefined),
-      readInvoice(c, c.book, invoice.id).catch(() => undefined),
+      readInvoice(c, invoiceId).catch(() => undefined),
       quote
         ? swapStatus(quote.quote.depositAddress, quote.refundTo)
             .then((b) => b?.status)
@@ -304,9 +308,17 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when it turns paid
   }, [paidByMe]);
+  // Known only to this browser, and only when the payer keeps the code here too.
+  const [before, setBefore] = useState(false);
+  useEffect(() => {
+    if (invoice) setBefore(paidBefore(chainId, invoice.payee));
+  }, [invoice, chainId]);
+  useEffect(() => {
+    if (paidByMe && invoice && keys && keptCodes(chainId, invoiceId, { local: browserStores().local }).some((k) => k.code === keys.code)) rememberPayee(chainId, invoice.payee);
+  }, [paidByMe, invoice, keys, chainId, invoiceId]);
   const held = track.vaultBalance ?? 0n;
   const surplus = paidByMe && settled && held > RELAY_TIP ? held : 0n;
-  const tooLittle = Boolean(invoice) && !isPaid && !expired && held > 0n && held < invoice!.amount;
+  const tooLittle = Boolean(invoice) && !isPaid && !expired && held > 0n && held < invoice!.amount + RELAY_TIP / 2n;
 
   if (error && !invoice) return <p className="notice danger">{error}</p>;
   if (!invoice) return <p className="muted">Reading the invoice from {c.label}…</p>;
@@ -316,7 +328,7 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
   if (wrongToken)
     return (
       <p className="notice danger">
-        Invoice #{invoiceId} asks for {amount}, a token Jaunt doesn't pay in on {c.label}. Don't send anything; ask the merchant for a {c.tokenSymbol} invoice.
+        Invoice {invoiceName(invoiceId)} asks for {amount}, a token Jaunt doesn't pay in on {c.label}. Don't send anything; ask the merchant for a {c.tokenSymbol} invoice.
       </p>
     );
   const paidByOther = invoice.paid && !keys;
@@ -326,7 +338,7 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
       {!c.live && <p className="notice warn">BNB testnet simulator. Valueless test tokens stand in for the ZEC swap. Nothing here is real money.</p>}
 
       <section className="card">
-        <p className="eyebrow">Invoice #{invoice.id.toString()} on {c.label}</p>
+        <p className="eyebrow">Invoice {invoiceName(invoiceId)} on {c.label}</p>
         <p className="amount">{amount}</p>
         <dl className="rows">
           <div>
@@ -334,7 +346,8 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
             <dd className="mono">
               <a href={`${c.explorer}/address/${invoice.payee}`} target="_blank" rel="noreferrer">
                 {short(invoice.payee)}
-              </a>
+              </a>{" "}
+              {before && <span className="tag ok">Paid before</span>}
             </dd>
           </div>
           <div>
@@ -356,6 +369,8 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
         </dl>
       </section>
 
+      {!isPaid && !expired && !before && <p className="notice">Make sure this link came from the person you're paying.</p>}
+
       {registerError && !invoice.paid && (
         <p className="notice warn">
           {registerError} Don't send money yet. If you already did, use <a href={`/reclaim/${c.key}/${invoiceId}`}>reclaim</a>.
@@ -367,9 +382,6 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
       {!invoice.paid && !expired && !keys && (
         <section className="card">
           <h2>1. Your pay code</h2>
-          <p className="notice warn small">
-            Check that the address under To belongs to who you mean to pay: ask them through a channel you trust. Already paid this invoice? Don't make a new code: use the one you saved below.
-          </p>
           <p>
             Jaunt makes a one-time code for this payment. It never leaves this browser. With it you can get the money back if the swap stalls, and prove later that you paid,
             without showing your wallet.
@@ -411,12 +423,13 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
             </button>
             <a
               className="btn"
-              download={`jaunt-pay-code-${c.key}-${invoiceId}.txt`}
-              href={`data:text/plain;charset=utf-8,${encodeURIComponent(`Jaunt pay code\nInvoice ${invoiceId} on ${c.label}\n${keys.code}\n\nKeep this private. It can redirect this payment and prove you made it.\n`)}`}
+              download={`jaunt-pay-code-${c.key}-${invoiceName(invoiceId).slice(1)}.txt`}
+              href={`data:text/plain;charset=utf-8,${encodeURIComponent(`Jaunt pay code\nInvoice ${invoiceName(invoiceId)} on ${c.label}\n${window.location.origin}/pay/${c.key}/${invoiceId}\n${keys.code}\n\nKeep this private. It can redirect this payment and prove you made it.\n`)}`}
             >
               Download
             </a>
           </div>
+          {invoice.link && <p className="muted small">To use it later you also need this page's link. The download has both.</p>}
           <label className="check">
             <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Also keep it in this browser
           </label>
@@ -577,7 +590,7 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
           {tooLittle && (
             <div className="stack">
               <p className="notice">
-                Only {fmtAmount(held, c.tokenDecimals)} {c.tokenSymbol} arrived, less than the invoice. It can't pay it, and only your pay code can move it. Take it back before {fmtDate(plan.action.expiry)}. After that, it can go to the merchant.
+                Only {fmtAmount(held, c.tokenDecimals)} {c.tokenSymbol} arrived, and this payment needs {fmtAmount(plan.fundAmount, c.tokenDecimals)}. It can't pay the invoice, and only your pay code can move it. Take it back before {fmtDate(plan.action.expiry)}. After that, it can go to the merchant.
               </p>
               <a className="btn primary" href={`/reclaim/${c.key}/${invoiceId}`}>
                 Take it back
@@ -626,7 +639,7 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
       )}
 
       {/* Testnet only: the rescue, in one window, whenever the visitor gets here. */}
-      {!c.live && isPaid && !duplicate && codeHash && <RescueDemo invoice={invoice} codeHash={codeHash} rule={newCodeRule} />}
+      {!c.live && isPaid && !duplicate && codeHash && <RescueDemo id={invoiceId} invoice={invoice} codeHash={codeHash} rule={newCodeRule} />}
 
       {payable.length > 1 && keys && saved && <CodePicker codes={payable} value={keys.reclaimKey.toLowerCase()} onPick={switchTo} about={(k) => (k.id === paidWith?.id ? "paid this invoice" : undefined)} />}
 

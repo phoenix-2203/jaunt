@@ -1,9 +1,12 @@
 import { createPublicClient, http, keccak256, stringToHex, type Address, type Hex, type PublicClient } from "viem";
-import { DEFAULT_MAX_TIP, holdAction, invoiceBookAbi, invoicePayment, jauntFactoryViewAbi, predictVault, type Action, type PayKeys } from "@jaunt/sdk";
+import { decodeLinkRef, DEFAULT_MAX_TIP, holdAction, invoiceBookAbi, invoicePayment, jauntFactoryViewAbi, LINK_REF, linkBookAbi, linkInvoiceId, linkMemo, linkName, predictVault, type Action, type PayKeys } from "@jaunt/sdk";
 import type { JauntChain } from "./chains";
 
 export type Invoice = {
   id: bigint;
+  /** The contract that settles it: InvoiceBook, or LinkBook for an invoice whose terms are in its link. */
+  book: Address;
+  link?: boolean;
   token: Address;
   payee: Address;
   amount: bigint;
@@ -23,14 +26,39 @@ export function publicClient(c: JauntChain): PublicClient {
   return pc;
 }
 
-export async function readInvoice(c: JauntChain, book: Address, id: bigint): Promise<Invoice> {
-  const r = await publicClient(c).readContract({ address: book, abi: invoiceBookAbi, functionName: "invoice", args: [id] });
-  return { id, ...r };
+/** What a link names an invoice by: a number for one stored on chain, or the terms themselves. */
+export const isInvoiceRef = (s: unknown): s is string => typeof s === "string" && (/^\d{1,12}$/.test(s) || LINK_REF.test(s));
+
+/** "#4", or a short name such as "#K7F3-92QD". */
+export const invoiceName = (ref: string) => `#${LINK_REF.test(ref) ? linkName(ref) : ref}`;
+
+export async function readInvoice(c: JauntChain, ref: string): Promise<Invoice> {
+  if (LINK_REF.test(ref)) {
+    const t = c.linkBook && c.token && decodeLinkRef(BigInt(c.id), c.linkBook, c.token, ref);
+    if (!t || !c.linkBook) throw new Error("This link is incomplete or damaged.");
+    const id = linkInvoiceId(BigInt(c.id), c.linkBook, t);
+    const receipt = await publicClient(c).readContract({ address: c.linkBook, abi: linkBookAbi, functionName: "receiptOf", args: [id] });
+    return { ...t, id, book: c.linkBook, link: true, receipt, paid: BigInt(receipt) !== 0n };
+  }
+  const r = await publicClient(c).readContract({ address: c.book!, abi: invoiceBookAbi, functionName: "invoice", args: [BigInt(ref)] });
+  return { ...r, id: BigInt(ref), book: c.book! };
 }
 
 /** The memo stored on chain is a hash of the merchant's note; the note itself travels in the link. */
 export function memoHash(note: string): Hex {
   return note.trim() ? keccak256(stringToHex(note.trim())) : `0x${"00".repeat(32)}`;
+}
+
+/** Whether the note in a link is the one this invoice was made with. */
+export function noteMatches(inv: Invoice, note: string, secret: string): boolean {
+  if (!inv.link) return memoHash(note) === inv.memo;
+  return /^[0-9a-f]{32}$/i.test(secret) && linkMemo(`0x${secret}`, note) === inv.memo;
+}
+
+/** A pay link's path. The note and its secret ride after "#", which browsers never send to a server. */
+export function payPath(chainKey: string, ref: string, note = "", secret = ""): string {
+  const h = new URLSearchParams({ ...(note && { n: note }), ...(note && secret && { k: secret }) }).toString().replace(/\+/g, "%20");
+  return `/pay/${chainKey}/${ref}${h ? `#${h}` : ""}`;
 }
 
 export type PayPlan = {
@@ -47,13 +75,12 @@ export async function vaultCodeHash(c: JauntChain, factory: Address): Promise<He
 export function planInvoicePayment(p: {
   factory: Address;
   codeHash: Hex;
-  book: Address;
   invoice: Invoice;
   keys: Pick<PayKeys, "reclaimKey" | "receiptKey" | "rule">;
   maxTip?: bigint;
 }): PayPlan {
   const maxTip = p.maxTip ?? DEFAULT_MAX_TIP;
-  const action = invoicePayment({ book: p.book, invoice: p.invoice, receiptKey: p.keys.receiptKey, rule: p.keys.rule, maxTip });
+  const action = invoicePayment({ book: p.invoice.book, invoice: p.invoice, receiptKey: p.keys.receiptKey, rule: p.keys.rule, maxTip });
   return { action, vault: predictVault(p.factory, p.codeHash, action, p.keys.reclaimKey), fundAmount: p.invoice.amount + maxTip };
 }
 

@@ -61,14 +61,14 @@ export function Builder() {
   useEffect(() => {
     if (!c.book || !/^\d{1,9}$/.test(id)) return;
     setErr(undefined);
-    readInvoice(c, c.book, BigInt(id)).then(
+    readInvoice(c, id).then(
       (inv) => (inv.amount > 0n ? setInvoice(inv) : (setInvoice(undefined), setErr(`Invoice #${id} doesn't exist on testnet yet.`))),
       () => setErr("Couldn't read that invoice."),
     );
   }, [id]);
 
   const plan = useMemo(
-    () => (invoice && codeHash && keys && c.factory && c.book ? planInvoicePayment({ factory: c.factory, codeHash, book: c.book, invoice, keys }) : undefined),
+    () => (invoice && codeHash && keys && c.factory && c.book ? planInvoicePayment({ factory: c.factory, codeHash, invoice, keys }) : undefined),
     [invoice, codeHash, keys],
   );
   const body = plan

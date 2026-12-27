@@ -5,7 +5,7 @@ import { assertQuote, hashAction, jauntFactoryViewAbi, ONE_CLICK_ASSETS, reclaim
 import { isAddress, keccak256, stringToHex, type Address, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { CHAINS, isDeployed } from "@/lib/chains";
-import { erc20Abi, planHold, planInvoicePayment, publicClient, readInvoice, RELAY_TIP, vaultCodeHash, type Invoice } from "@/lib/invoice";
+import { erc20Abi, invoiceName, planHold, planInvoicePayment, publicClient, readInvoice, RELAY_TIP, vaultCodeHash, type Invoice } from "@/lib/invoice";
 import { fmtAmount, fmtDate, short } from "@/lib/format";
 import { browserStores, codeWithMoney, keepRescue, rescueOf } from "@/lib/codestore";
 import { swapStatus, wantsConfidential } from "@/lib/swap";
@@ -30,7 +30,7 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
 
   useEffect(() => {
     if (!isDeployed(c)) return;
-    Promise.all([readInvoice(c, c.book, BigInt(invoiceId)), vaultCodeHash(c, c.factory)])
+    Promise.all([readInvoice(c, invoiceId), vaultCodeHash(c, c.factory)])
       .then(([i, h]) => (setInvoice(i), setCodeHash(h)))
       .catch(() => undefined);
   }, [c, invoiceId]);
@@ -46,7 +46,7 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
     Promise.all(
       codes.map(async (k) => {
         const [p, h] = await Promise.all([
-          bal(planInvoicePayment({ factory: c.factory, codeHash, book: c.book, invoice, keys: k.keys }).vault),
+          bal(planInvoicePayment({ factory: c.factory, codeHash, invoice, keys: k.keys }).vault),
           bal(planHold({ factory: c.factory, codeHash, token: invoice.token, reclaimKey: k.keys.reclaimKey }).vault),
         ]);
         return [k.id, p + h] as const;
@@ -71,7 +71,7 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
   const places = useMemo(() => {
     if (!invoice || !codeHash || !keys || !isDeployed(c)) return undefined;
     return {
-      payment: planInvoicePayment({ factory: c.factory, codeHash, book: c.book, invoice, keys }),
+      payment: planInvoicePayment({ factory: c.factory, codeHash, invoice, keys }),
       hold: planHold({ factory: c.factory, codeHash, token: invoice.token, reclaimKey: keys.reclaimKey }),
     };
   }, [invoice, codeHash, keys, c]);
@@ -243,7 +243,7 @@ export function Reclaim({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
   return (
     <div className="stack">
       <section className="card">
-        <p className="eyebrow">Reclaim · invoice #{invoiceId} on {c.label}</p>
+        <p className="eyebrow">Reclaim · invoice {invoiceName(invoiceId)} on {c.label}</p>
         <dl className="rows">
           <div>
             <dt>{from === "hold" ? "Hold address" : "Jaunt address"}</dt>

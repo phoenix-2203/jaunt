@@ -1,5 +1,5 @@
 import { bsc, bscTestnet } from "viem/chains";
-import { BSC_USD } from "@jaunt/sdk";
+import { BSC_USD, LINK_BOOKS } from "@jaunt/sdk";
 import type { Address, Chain } from "viem";
 
 export type JauntChain = {
@@ -11,6 +11,8 @@ export type JauntChain = {
   explorer: string;
   factory?: Address;
   book?: Address;
+  /** Invoices made with no transaction (LinkBook). */
+  linkBook?: Address;
   /** The stablecoin invoices are priced in. */
   token?: Address;
   tokenSymbol: string;
@@ -34,6 +36,7 @@ export const CHAINS: Record<56 | 97, JauntChain> = {
     // Deployed Dec 26, 2026. Set these to an empty value to switch mainnet off.
     factory: addr(process.env.NEXT_PUBLIC_BSC_FACTORY ?? "0x8914a780af469CbA642584FA70641474C4e24526"),
     book: addr(process.env.NEXT_PUBLIC_BSC_BOOK ?? "0xd5b568f29b84069B6A7AAEAD12b95db4D2340A65"),
+    linkBook: addr(process.env.NEXT_PUBLIC_BSC_LINK_BOOK ?? LINK_BOOKS[56]),
     token: BSC_USD,
     tokenSymbol: "USDT",
     tokenDecimals: 18,
@@ -49,6 +52,7 @@ export const CHAINS: Record<56 | 97, JauntChain> = {
     explorer: "https://testnet.bscscan.com",
     factory: addr(process.env.NEXT_PUBLIC_BSC_TESTNET_FACTORY),
     book: addr(process.env.NEXT_PUBLIC_BSC_TESTNET_BOOK),
+    linkBook: addr(process.env.NEXT_PUBLIC_BSC_TESTNET_LINK_BOOK ?? LINK_BOOKS[97]),
     token: addr(process.env.NEXT_PUBLIC_BSC_TESTNET_TOKEN),
     tokenSymbol: "tUSDT",
     tokenDecimals: 18,
