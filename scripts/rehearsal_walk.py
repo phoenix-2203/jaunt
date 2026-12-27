@@ -164,7 +164,7 @@ with sync_playwright() as p:
     mint(req["refundTo"], 24 * 10**18)
     pg2.reload()
     expect(pg2.get_by_text("Hold address")).to_be_visible(timeout=30000)
-    pg2.get_by_role("button", name="Send it to a BNB Chain address instead").click()
+    pg2.get_by_role("button", name="Take it back as USDT on BNB Chain instead").click()
     home = "0x" + "5e" * 20
     pg2.get_by_label("Your BNB Chain address").fill(home)
     # A bot copies the relay's transaction and gets in first: the relay reports failure, though the money moved.
@@ -173,8 +173,8 @@ with sync_playwright() as p:
         r = route.fetch(); assert r.ok, r.text()
         route.fulfill(status=422, content_type="application/json", body=json.dumps({"error": "reclaim reverted"}))
     pg2.route("**/api/reclaim", beaten)
-    pg2.get_by_role("button", name="Take it back").click()
-    expect(pg2.get_by_text(re.compile("^Sent "))).to_be_visible(timeout=60000)
+    pg2.get_by_role("button", name="Take it back", exact=True).click()
+    expect(pg2.get_by_text(re.compile("^Taken back"))).to_be_visible(timeout=60000)
     assert balance(home) == 24 * 10**18 - 2 * 10**16, balance(home)
     pg2.get_by_role("button", name="Show its 24 words").click()
     words = pg2.get_by_label("Recovery phrase").inner_text().split()

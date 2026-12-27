@@ -171,7 +171,7 @@ with sync_playwright() as p:
     pg3.get_by_role("button", name="Use pay code").click()
     expect(pg3.get_by_text("After that, it can go to the merchant.")).to_be_visible()
     pg3.get_by_label("Your BNB Chain address").fill(refund_to)
-    pg3.get_by_role("button", name="Take it back").click()
+    pg3.get_by_role("button", name="Take it back", exact=True).click()
     try:
         expect(pg3.get_by_text("Taken back.")).to_be_visible(timeout=60000)
     except AssertionError:
