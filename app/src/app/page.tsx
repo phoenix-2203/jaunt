@@ -381,7 +381,7 @@ export default async function Home() {
             </details>
             <details>
               <summary>Who holds the money on the way?</summary>
-              <p>Nobody. It sits at the one-time Jaunt address, which can only pay the committed invoice or follow your signed reclaim. The contracts have no owner or admin.</p>
+              <p>Nobody. It sits at the one-time Jaunt address, which can only pay the committed invoice or follow the instruction you sign to take it back. The contracts have no owner or admin.</p>
             </details>
             <details>
               <summary>What does it cost?</summary>
@@ -436,11 +436,11 @@ export default async function Home() {
               quote estimates about 8 minutes.
             </li>
             <li id="fn-3">
-              317,427 gas to deploy a Jaunt address and pay an invoice, measured on a BNB Smart Chain mainnet fork; at 0.05 gwei and $452 per BNB (Dec 19, 2026). Creating an
-              invoice used 161,420 gas on testnet.
+              317,427 gas to deploy a Jaunt address and pay an invoice, measured on a BNB Smart Chain mainnet fork; at 0.05 gwei and $452 per BNB (Dec 19, 2026). An
+              invoice made with no transaction took 313,718 gas on testnet, and creating one uses none.
             </li>
             <li id="fn-4">
-              NEAR Intents' ZEC deposit address is transparent and its status endpoint is public (checked Dec 19, 2026). See{" "}
+              NEAR Intents' ZEC deposit address is transparent, so the deposit's time and amount are public (checked Dec 19, 2026). See{" "}
               <a href={`${REPO}/blob/main/PRIVACY.md`}>PRIVACY.md</a>.
             </li>
           </ol>
