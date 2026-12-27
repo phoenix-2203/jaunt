@@ -11,7 +11,6 @@ export default async function AppPage() {
   return (
     <main className="page narrow">
       <h1>Get paid from private ZEC</h1>
-      <p className="muted">Make a link and send it to your client. They pay in ZEC, and you receive USDT.</p>
       <CreateInvoice links={{ 56: bsc, 97: testnet }} />
     </main>
   );

@@ -24,14 +24,14 @@ export default function BuildPage() {
           </div>
           <div>
             <dt className="mono">check_invoice</dt>
-            <dd>Says open, paid or expired, from the chain. It never takes &ldquo;I paid&rdquo; for an answer.</dd>
+            <dd>Says open, paid or expired, from the chain, with the note and amount. It never takes &ldquo;I paid&rdquo; for an answer, and it says when a payment was already reported.</dd>
           </div>
           <div>
             <dt className="mono">verify_receipt</dt>
             <dd>Checks a payer&apos;s proof link on chain.</dd>
           </div>
         </dl>
-        <p>Your address, the network and the most it can bill come from your own config file. No tool takes them, whatever a message says.</p>
+        <p>Your address, the network and the most it can bill come from your own config file. No tool takes them, whatever a message says. Only invoices the server made count as payment.</p>
         <p>
           <a href="https://github.com/phoenix-2203/JAUNT#let-an-ai-agent-send-your-bills">Set it up</a>
         </p>

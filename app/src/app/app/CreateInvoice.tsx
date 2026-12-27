@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { isAddress, parseEventLogs, parseUnits, type Address } from "viem";
 import QRCode from "qrcode";
 import { encodeLinkRef, invoiceBookAbi, linkMemo, newLinkSecret } from "@jaunt/sdk";
@@ -111,6 +111,7 @@ export function CreateInvoice({ links }: { links: Record<56 | 97, boolean> }) {
 
   return (
     <div className="stack">
+      <p className="muted">Make a link and send it to your client. They pay in ZEC, and you receive USDT.</p>
       {picked !== 56 && (
         <section className="card">
           <h2>Just looking? Try the demo</h2>
@@ -191,6 +192,12 @@ function Made({ made, onAgain }: { made: Made; onAgain: () => void }) {
   const [url, setUrl] = useState(path);
   const [svg, setSvg] = useState("");
   const [copied, setCopied] = useState(false);
+  // The form was longer than this, so without this the top of it, with the test warning, would be out of sight on a phone.
+  const top = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    top.current?.focus({ preventScroll: true });
+  }, []);
   useEffect(() => {
     const full = `${window.location.origin}${path}`;
     setUrl(full);
@@ -200,7 +207,7 @@ function Made({ made, onAgain }: { made: Made; onAgain: () => void }) {
   }, [path]);
   return (
     <section className="card stack">
-      <h2>
+      <h2 ref={top} tabIndex={-1} style={{ outline: "none" }}>
         {made.chain.live ? "Invoice" : "Test invoice"} {invoiceName(made.id)} is ready
       </h2>
       {made.chain.live ? (

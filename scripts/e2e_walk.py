@@ -33,6 +33,7 @@ with sync_playwright() as p:
     expect(pg.get_by_text("This is a test link. Your client can't pay you real money with it.")).to_be_visible(timeout=60000)
     assert "They pay in ZEC" not in pg.locator("section.card").first.inner_text(), "a test link must not promise money"
     expect(pg.get_by_text(re.compile(r"Test invoice #[2-9A-Z]{4}-[2-9A-Z]{4} is ready"))).to_be_visible(timeout=60000)
+    assert "you receive USDT" not in pg.locator("main").inner_text()
     pg.screenshot(path=f"{SHOTS}/1-created.png", full_page=True)
     link = pg.get_by_label("Pay link", exact=True).inner_text()
     pg.get_by_role("link", name="Open pay page").click()
@@ -283,6 +284,15 @@ with sync_playwright() as p:
     if problems:
         print("\n".join(problems))
     assert not problems, f"{len(problems)} accessibility or layout problems"
+
+    # On a phone the form is longer than the result. The test warning must be on screen without scrolling.
+    small = b.new_context(viewport={"width": 375, "height": 700}).new_page()
+    small.goto(f"{BASE}/app")
+    small.get_by_role("radio", name="Test only").click()
+    small.get_by_label("Your BNB Chain address").fill("0x82B812C09dede4aE2D440b56cd4c4727C5C5c92A")
+    small.get_by_role("button", name="Get my link").click()
+    expect(small.get_by_text("This is a test link. Your client can't pay you real money with it.")).to_be_in_viewport()
+    small.context.close()
 
     # Phone width check.
     ph = b.new_context(viewport={"width": 375, "height": 800}, color_scheme="dark").new_page()
