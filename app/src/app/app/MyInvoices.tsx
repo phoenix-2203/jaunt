@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { CHAINS, isDeployed } from "@/lib/chains";
 import { invoiceName, isInvoiceRef, payPath, readInvoice, type Invoice } from "@/lib/invoice";
 import { fmtAmount, fmtDate } from "@/lib/format";
+import { settlementOf } from "@/lib/settlement";
+import { ReceiptDownload } from "@/components/ReceiptDownload";
 
 /** `secret` goes with a link invoice's note: without it the pay page can't show the note. */
 export type SavedInvoice = { chainId: 56 | 97; id: string; note: string; secret?: string; createdAt: number };
@@ -48,7 +50,9 @@ export function MyInvoices() {
         read().map(async (s) => {
           const c = CHAINS[s.chainId];
           if (!isDeployed(c)) return s;
-          return { ...s, inv: await readInvoice(c, s.id).catch(() => undefined) };
+          const inv = await readInvoice(c, s.id).catch(() => undefined);
+          if (inv?.paid) void settlementOf(c, s.id, inv);
+          return { ...s, inv };
         }),
       );
       setRows(withState);
@@ -107,6 +111,12 @@ export function MyInvoices() {
                   )}
                   <span className={st === "Paid" ? "tag ok" : st === "Expired" ? "tag bad" : "tag"}>{st}</span>
                   {r.note && <span className="muted small"> {r.note}</span>} <a href={payPath(c.key, r.id, r.note, r.secret)}>Pay link</a>
+                  {r.inv?.paid && (
+                    <details>
+                      <summary>Receipt</summary>
+                      <ReceiptDownload chain={c} id={r.id} invoice={r.inv} note={r.note || undefined} checkUrl={async () => `${window.location.origin}/pay/${c.key}/${r.id}`} />
+                    </details>
+                  )}
                 </dd>
               </div>
             );

@@ -5,11 +5,12 @@ import { keccak256, stringToHex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { receiptFor, receiptProofInnerHash } from "@jaunt/sdk";
 import { CHAINS, isDeployed } from "@/lib/chains";
-import { invoiceName, readInvoice, type Invoice } from "@/lib/invoice";
+import { invoiceName, noteMatches, readInvoice, type Invoice } from "@/lib/invoice";
 import { fmtAmount, fmtDate, short } from "@/lib/format";
 import { codeThatPaid } from "@/lib/codestore";
 import { usePayCodes } from "@/components/usePayCodes";
 import { CodePicker, OtherCode } from "@/components/CodePicker";
+import { ReceiptDownload } from "@/components/ReceiptDownload";
 import { PayCodeInput } from "@/components/PayCodeInput";
 
 export function Receipt({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: string }) {
@@ -18,6 +19,12 @@ export function Receipt({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
   const [invoice, setInvoice] = useState<Invoice>();
   const [challenge, setChallenge] = useState("");
   const [proof, setProof] = useState("");
+  // The pay page passes the note along after "#", as in the pay link.
+  const [note, setNote] = useState({ text: "", secret: "" });
+  useEffect(() => {
+    const h = new URLSearchParams(window.location.hash.slice(1));
+    setNote({ text: h.get("n") ?? "", secret: h.get("k") ?? "" });
+  }, []);
 
   useEffect(() => {
     if (isDeployed(c)) readInvoice(c, invoiceId).then(setInvoice).catch(() => undefined);
@@ -34,13 +41,12 @@ export function Receipt({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
 
   const mine = invoice.paid && invoice.receipt === receiptFor(invoice.id, keys.receiptKey);
 
-  async function prove() {
-    if (!keys || !isDeployed(c)) return;
-    const text = challenge.trim() || `receipt check ${new Date().toISOString().slice(0, 10)}`;
+  async function proofLink(text: string) {
     const ch = keccak256(stringToHex(text));
-    const sig = await privateKeyToAccount(keys.receiptPrivateKey).signMessage({ message: { raw: receiptProofInnerHash(BigInt(c.id), invoice!.book, invoice!.id, ch) } });
-    setProof(`${window.location.origin}/verify/${c.key}/${invoiceId}?c=${encodeURIComponent(text)}&s=${sig}`);
+    const sig = await privateKeyToAccount(keys!.receiptPrivateKey).signMessage({ message: { raw: receiptProofInnerHash(BigInt(c.id), invoice!.book, invoice!.id, ch) } });
+    return `${window.location.origin}/verify/${c.key}/${invoiceId}?c=${encodeURIComponent(text)}&s=${sig}`;
   }
+  const prove = async () => setProof(await proofLink(challenge.trim() || `receipt check ${new Date().toISOString().slice(0, 10)}`));
 
   return (
     <div className="stack">
@@ -66,6 +72,14 @@ export function Receipt({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
                 <dd>{fmtDate(invoice.expiry)}</dd>
               </div>
             </dl>
+            <ReceiptDownload
+              chain={c}
+              id={invoiceId}
+              invoice={invoice}
+              note={noteMatches(invoice, note.text, note.secret) ? note.text : undefined}
+              checkUrl={() => proofLink(`Receipt for ${invoiceName(invoiceId)}`)}
+            />
+            <p className="muted small">Made in this browser. It never shows your Zcash wallet.</p>
           </>
         ) : invoice.paid ? (
           <p className="notice danger">This invoice was paid, but not with this pay code. If you sent money with it, <a href={`/reclaim/${c.key}/${invoiceId}`}>take it back</a>.</p>

@@ -6,10 +6,11 @@ import QRCode from "qrcode";
 import { getNoirWallet } from "@noir-wallet/sdk";
 import { assertQuote, jauntFactoryViewAbi, newPayKeys, ONE_CLICK_ASSETS, payKeysFromCode, receiptFor, refundWalletFromCode, zip321Uri, type FallbackRule, type OneClickQuote, type OneClickQuoteResponse, type PayKeys } from "@jaunt/sdk";
 import { CHAINS, isDeployed } from "@/lib/chains";
-import { erc20Abi, invoiceName, noteMatches, planInvoicePayment, publicClient, readInvoice, RELAY_TIP, vaultCodeHash, type Invoice, type PayPlan } from "@/lib/invoice";
+import { erc20Abi, invoiceName, noteMatches, payPath, planInvoicePayment, publicClient, readInvoice, RELAY_TIP, vaultCodeHash, type Invoice, type PayPlan } from "@/lib/invoice";
 import { fmtAmount, fmtDate, fmtDuration, short } from "@/lib/format";
 import { browserStores, codeThatPaid, keepCode, keptCodes, setTabCode, tabCode, type KeptCode } from "@/lib/codestore";
 import { paidBefore, rememberPayee } from "@/lib/payees";
+import { settlementOf } from "@/lib/settlement";
 import { NoConfidentialQuote, setNormalMode, swapStatus, useConfidential, wantsConfidential } from "@/lib/swap";
 import { CodePicker } from "@/components/CodePicker";
 import { RescueDemo } from "./RescueDemo";
@@ -324,6 +325,10 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
   useEffect(() => {
     if (invoice) setBefore(paidBefore(chainId, invoice.payee));
   }, [invoice, chainId]);
+  // Note when it was paid while public nodes can still find it, for a receipt downloaded later.
+  useEffect(() => {
+    if (paidByMe && invoice) void settlementOf(c, invoiceId, { ...invoice, paid: true });
+  }, [paidByMe, invoice, c, invoiceId]);
   useEffect(() => {
     if (paidByMe && invoice && keys && keptCodes(chainId, invoiceId, { local: browserStores().local }).some((k) => k.code === keys.code)) rememberPayee(chainId, invoice.payee);
   }, [paidByMe, invoice, keys, chainId, invoiceId]);
@@ -607,7 +612,7 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
             <Step done={isPaid} active={Boolean(track.closed)} label="Invoice paid on chain" detail={paidByMe ? "The merchant has been paid." : duplicate ? (paidWith ? "Your other pay code already paid it" : "Another payment settled this invoice first") : expired ? "The due date passed first" : registered === "yes" ? "An executor is watching this address" : "Anyone can execute once funded"} />
           </ol>
           {paidByMe && (
-            <a className="btn primary" href={`/receipt/${c.key}/${invoiceId}`}>
+            <a className="btn primary" href={payPath(c.key, invoiceId, note, secret).replace("/pay/", "/receipt/")}>
               Open my receipt
             </a>
           )}
