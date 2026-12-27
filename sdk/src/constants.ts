@@ -24,5 +24,6 @@ export const FALLBACK_DELAY_SECONDS = 90n * 24n * 60n * 60n;
 
 /** Where LinkBook is deployed, by chain id: invoices created with no transaction. */
 export const LINK_BOOKS: Record<number, Address | undefined> = {
+  56: "0xce114BAcAe2C1A71A12ef14AcDF9d79B30d9271D",
   97: "0x44FAdB680A6f5FA735dEdC0e702DB7eebD0e4FEE",
 };
