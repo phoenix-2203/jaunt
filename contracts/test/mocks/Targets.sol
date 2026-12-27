@@ -44,3 +44,18 @@ contract ReentrantTarget {
         }
     }
 }
+
+/// @dev Takes the approved token, and wastes gas while doing it.
+contract GasBurner {
+    uint256[] sink;
+
+    fallback() external {
+        for (uint256 i; i < 60; ++i) sink.push(i + 1);
+        address usd = abi.decode(msg.data.length == 0 ? abi.encode(address(0)) : msg.data, (address));
+        if (usd != address(0)) IERC20Like(usd).transferFrom(msg.sender, address(this), 1);
+    }
+}
+
+interface IERC20Like {
+    function transferFrom(address, address, uint256) external returns (bool);
+}

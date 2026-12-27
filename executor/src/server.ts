@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage } from "node:http";
 import { createPublicClient, createWalletClient, http, isAddress, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { bsc, bscTestnet } from "viem/chains";
-import { FALLBACK_DELAY_SECONDS } from "@jaunt/sdk";
+import { BSC_USD, FALLBACK_DELAY_SECONDS, LINK_BOOKS } from "@jaunt/sdk";
 import { createExecutor, parseAction } from "./executor.ts";
 import { FileStore } from "./store.ts";
 
@@ -29,6 +29,12 @@ const store = new FileStore(process.env.STORE_PATH ?? "intents.json");
 await store.all(); // fail at start, not mid-request, if the store file is damaged
 const invoiceBook = process.env.INVOICE_BOOK && isAddress(process.env.INVOICE_BOOK) ? (process.env.INVOICE_BOOK as Address) : undefined;
 if (!invoiceBook && process.env.ALLOW_ANY_ACTION !== "true") throw new Error("set INVOICE_BOOK (or ALLOW_ANY_ACTION=true to run any action)");
+// Known for each network, so a server that was set up earlier picks it up when it updates. Set LINK_BOOK= (empty) to switch link invoices off.
+const linkEnv = process.env.LINK_BOOK ?? LINK_BOOKS[chain.id] ?? "";
+const linkBook = isAddress(linkEnv) ? (linkEnv as Address) : undefined;
+const tokenEnv = process.env.INVOICE_TOKEN ?? (chain.id === 56 ? BSC_USD : "");
+const token = isAddress(tokenEnv) ? (tokenEnv as Address) : undefined;
+const minTip = BigInt(process.env.MIN_RELAY_TIP ?? "10000000000000000");
 
 /** Per-IP limit so one visitor can't flood registrations or relays. */
 const hits = new Map<string, number[]>();
@@ -47,6 +53,9 @@ const executor = createExecutor({
   factory,
   store,
   invoiceBook,
+  linkBook: invoiceBook && linkBook,
+  token,
+  minTip: invoiceBook && minTip,
   acceptLegacyRule: chain.id === 97,
   maxWaiting: Number(process.env.MAX_WAITING ?? 5000),
   log: (m) => console.log(new Date().toISOString(), m),
@@ -81,7 +90,7 @@ createServer(async (req, res) => {
         reclaimKey,
         parseAction(b.next as Record<string, unknown>),
         sig as Hex,
-        BigInt(process.env.MIN_RELAY_TIP ?? "10000000000000000"),
+        minTip,
       );
       return void res.writeHead(200, { "content-type": "application/json" }).end(json({ hash }));
     }
@@ -92,7 +101,7 @@ createServer(async (req, res) => {
       return void res.writeHead(200, { "content-type": "application/json" }).end(json(intent));
     }
     if (req.method === "GET" && req.url === "/health") {
-      return void res.writeHead(200, { "content-type": "application/json" }).end(json({ ok: true, chainId: chain.id, factory, invoiceBook: invoiceBook ?? null, executor: account.address, fallbackDelaySeconds: Number(FALLBACK_DELAY_SECONDS) }));
+      return void res.writeHead(200, { "content-type": "application/json" }).end(json({ ok: true, chainId: chain.id, factory, invoiceBook: invoiceBook ?? null, linkBook: linkBook ?? null, executor: account.address, fallbackDelaySeconds: Number(FALLBACK_DELAY_SECONDS) }));
     }
     res.writeHead(404).end();
   } catch (e) {
