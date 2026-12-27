@@ -8,4 +8,3 @@ export * from "./paycode.ts";
 export * from "./refund.ts";
 export * from "./quote-signature.ts";
 export * from "./link.ts";
-export * from "./checkwords.ts";

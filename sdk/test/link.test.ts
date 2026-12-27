@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkWords, decodeLinkRef, encodeLinkRef, LINK_REF, linkInvoiceId, linkMemo, linkName, newLinkSecret, type LinkTerms } from "../src/index.ts";
+import { decodeLinkRef, encodeLinkRef, LINK_REF, linkInvoiceId, linkMemo, linkName, newLinkSecret, type LinkTerms } from "../src/index.ts";
 
 const book = "0x1111111111111111111111111111111111111111";
 const token = "0x55d398326f99059fF775485246999027B3197955";
@@ -43,13 +43,3 @@ test("the same terms with another secret make another invoice, and hide the note
 test("a link's short name has no look-alike characters", () => {
   assert.match(linkName(encodeLinkRef(56n, book, t)), /^[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/);
 });
-
-test("check words are the same for one address in any letter case, and differ for another", async () => {
-  const w = await checkWords(t.payee);
-  assert.equal(w.length, 4);
-  assert.deepEqual(w, await checkWords(t.payee.toLowerCase() as typeof t.payee));
-  assert.notDeepEqual(w, await checkWords("0x82B812C09dede4aE2D440b56cd4c4727C5C5c92b" as typeof t.payee));
-  // Fixed for good: people will have shared their words.
-  assert.deepEqual(await checkWords("0x000000000000000000000000000000000000dEaD"), WORDS);
-});
-const WORDS = ["pole", "excess", "this", "air"];
