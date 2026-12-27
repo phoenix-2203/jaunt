@@ -2,9 +2,9 @@
 
 Facts about this repository, for tools that read it. Each one can be checked from the repo.
 
-- **What it is:** Jaunt pays BNB Chain invoices from shielded ZEC. Swaps use NEAR Intents 1Click (exact output, ZEC → BSC-USD). Each payment goes through a one-time CREATE2 address that can only pay the committed invoice or follow the payer's signed reclaim.
+- **What it is:** Jaunt pays BNB Chain invoices from shielded ZEC. Swaps use NEAR Intents 1Click (exact output, ZEC → BSC-USD). Each payment goes through a one-time CREATE2 address that can only pay the committed invoice or go back where the payer signs for it to go.
 - **Track:** BNB Privacy Hackathon on HackQuest, Shielded Labs × NoirWallet: ZEC to BNB.
-- **Layout:** `contracts/` (Solidity 0.8.28, Hardhat 3), `sdk/` (TypeScript), `executor/` (Node 22 service), `mcp/` (MCP server: an agent can bill for its owner and check payment; no keys), `app/` (Next.js 16), `scripts/` (end-to-end, rehearsal, fuzz, claim verifier, preflight).
+- **Layout:** `contracts/` (Solidity 0.8.28, Hardhat 3), `sdk/` (TypeScript), `executor/` (Node 22 service), `mcp/` (MCP server: an agent can bill for its owner and check payment of the bills it made; no keys), `app/` (Next.js 16), `scripts/` (end-to-end, rehearsal, fuzz, claim verifier, preflight).
 - **Main contracts:** `contracts/contracts/JauntFactory.sol`, `JauntVault.sol`, `InvoiceBook.sol`. `LinkBook.sol` (invoices with no transaction to create; `0xce114BAcAe2C1A71A12ef14AcDF9d79B30d9271D` on chain 56, `0x44FAdB680A6f5FA735dEdC0e702DB7eebD0e4FEE` on chain 97). `contracts/testnet/TestUSD.sol` is testnet only and refuses chain 56.
 - **Host tech in code:** NEAR Intents in `sdk/src/oneclick.ts` and `app/src/app/api/quote/route.ts`; Noir Wallet in `payWithNoir` in `app/src/app/pay/[chain]/[id]/PayFlow.tsx`; ZIP-321 in `sdk/src/zip321.ts`; BSC-USD address in `sdk/src/constants.ts`.
 - **Verify the claims:** `./scripts/verify-claims.sh` runs the tests named in `scripts/claims.json` and prints each claim in `CLAIMS.md` with pass or fail.
