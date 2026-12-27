@@ -14,7 +14,7 @@ import {
 const FACTORY = "${c.factory ?? "0x…"}";
 const BOOK = "${c.linkBook ?? "0x…"}";
 const EXECUTOR = "${c.executorUrl || "https://…"}";
-const chain = createPublicClient({ chain: bsc, transport: http() });
+const chain = createPublicClient({ chain: bsc, transport: http("https://bsc-rpc.publicnode.com") });
 
 // 1. The invoice is the link. Its terms are inside, so there's nothing to look up.
 const payLink = "https://jauntpay.vercel.app/pay/bsc/…"; // the link the merchant sent
