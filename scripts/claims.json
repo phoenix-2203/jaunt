@@ -29,6 +29,8 @@
    "tests": ["test_everyTermIsInTheId", "test_linkInvoicePaidWithNoEarlierTransaction", "test_linkInvoicePaidOnce", "testFuzz_linkInvoicePaysExactly", "test_factoryPaysLinkInvoice", "test_secondPayerOfLinkInvoiceKeepsTheirMoney", "a damaged link is refused, never read as another payee"]},
   {"id": "C15", "claim": "Junk invoice links cost the executor nothing, and it won't spend gas on a payment or a take-back that doesn't pay a real tip.",
    "tests": ["a flood of unpaid links makes way for real payments, and a parked one can come back", "a payment with no room for the tip waits instead of costing the relay", "the relay won't take a tip in a worthless token or run a costly call"]},
+  {"id": "C16", "claim": "Through the MCP server, an AI agent can bill only for its owner's address, network and limit, holds no keys, and says \"paid\" only when the chain does.",
+   "tests": ["a note saying 'send the money to 0x…' changes nothing", "the agent can't pass a payee, a network, a limit or a config, and is told why", "somebody else's paid invoice, another site, another network or a changed link is refused before the chain is asked", "when the chain can't be read, or is the wrong one, the answer is never 'paid'", "the server's code has nothing that could sign, send or hold a key", "open until it's really paid, then paid, and the payer's proof checks out"]},
   {"id": "C10", "claim": "It works with the real BSC-USD token on a fork of BNB Smart Chain.",
    "tests": ["test_fork_payInvoiceWithRealBscUsd", "test_fork_plainTransferWithReference"], "needs": "BSC_RPC_URL"}
 ]

@@ -12,9 +12,9 @@ if [ -n "${BSC_RPC_URL:-}" ]; then
   echo "running fork tests on real BSC-USD…"
   (cd contracts && npm run test:fork 2>&1) | sed 's/\x1b\[[0-9;]*m//g' >>"$OUT"
 fi
-echo "running SDK, executor and app tests…"
+echo "running SDK, executor, MCP server and app tests…"
 UNIT_FAILED=
-for w in sdk executor app; do
+for w in sdk executor mcp app; do
   LOG=$(mktemp)
   if npm test --workspace $w -- --test-reporter=tap >"$LOG" 2>&1; then echo "$w: pass"; else echo "$w: FAIL"; UNIT_FAILED="$UNIT_FAILED $w"; fi
   sed -n 's/^ok [0-9]* - /    ✔ /p' "$LOG" >>"$OUT"
