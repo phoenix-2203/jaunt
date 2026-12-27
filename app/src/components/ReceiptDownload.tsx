@@ -9,14 +9,14 @@ import { settlementOf } from "@/lib/settlement";
 export function ReceiptDownload({ chain, id, invoice, note, checkUrl }: { chain: JauntChain; id: string; invoice: Invoice; note?: string; checkUrl: () => Promise<string> }) {
   const [busy, setBusy] = useState<"pdf" | "png">();
   const [error, setError] = useState("");
-  // Look the payment up early: public nodes only find recent ones, and the answer is then kept here.
+  // Look the payment up early, so the button doesn't keep anyone waiting. The answer is then kept here.
   useEffect(() => void settlementOf(chain, id, invoice), [chain, id, invoice]);
 
   async function get(as: "pdf" | "png") {
     setBusy(as);
     setError("");
     try {
-      const [{ receiptFile, save }, settled, url] = await Promise.all([import("@/lib/receiptfile"), settlementOf(chain, id, invoice), checkUrl()]);
+      const [{ receiptFile, save }, settled, url] = await Promise.all([import("@/lib/receiptfile"), settlementOf(chain, id, invoice, true), checkUrl()]);
       const { blob, name } = await receiptFile({ chain, invoice, id, note, settled, checkUrl: url }, as);
       save(blob, name);
     } catch (e) {

@@ -3,7 +3,7 @@ import type { JauntChain } from "./chains";
 import { fmtAmount, short } from "./format";
 import { invoiceName, type Invoice } from "./invoice";
 import { makePdf, type PdfPage } from "./pdf";
-import type { Settlement } from "./settlement";
+import { NOT_FOUND, type Settlement } from "./settlement";
 
 /** What goes on a receipt. All of it is public on BNB Chain except the note, which the holder already has. */
 export type ReceiptFacts = {
@@ -12,6 +12,7 @@ export type ReceiptFacts = {
   /** The invoice as its link names it. */
   id: string;
   note?: string;
+  /** Without it the receipt says it isn't available. */
   settled?: Settlement;
   /** Where anyone can check it against the chain, and what that page shows. */
   checkUrl: string;
@@ -114,7 +115,8 @@ async function draw(f: ReceiptFacts): Promise<{ canvas: HTMLCanvasElement; page:
   }
   row("Paid to", [{ value: f.invoice.payee, mono: true, url: `${f.chain.explorer}/address/${f.invoice.payee}` }]);
   row("Network", [{ value: f.chain.label }]);
-  if (f.settled) row("Transaction", [{ value: short(f.settled.tx, 26), full: f.settled.tx, mono: true, url: `${f.chain.explorer}/tx/${f.settled.tx}` }]);
+  if (!f.settled) row("Payment", [{ value: `${NOT_FOUND}.` }]);
+  else row("Transaction", [{ value: short(f.settled.tx, 26), full: f.settled.tx, mono: true, url: `${f.chain.explorer}/tx/${f.settled.tx}` }]);
   row("Was due by", [{ value: utc(f.invoice.expiry) }]);
 
   // The part that can't be faked: a link to the live check.
@@ -135,7 +137,9 @@ async function draw(f: ReceiptFacts): Promise<{ canvas: HTMLCanvasElement; page:
   put("Check it on BNB Chain", tx, top + 50, 36, { weight: 700 });
   ctx.font = `400 28px ${SANS}`;
   let ty = top + 102;
-  for (const l of wrap(ctx, "A picture can be edited. Scan this code to see the payment on chain. It never shows the payer's Zcash wallet.", W - M - tx)) {
+  for (const l of wrap(ctx, f.settled
+      ? "A picture can be edited. Scan this code to check the invoice on BNB Chain and open the payment transaction. It never shows the payer's Zcash wallet."
+      : "A picture can be edited. Scan this code to check on BNB Chain that the invoice is paid. It never shows the payer's Zcash wallet.", W - M - tx)) {
     put(l, tx, ty, 28, { color: SOFT });
     ty += 40;
   }

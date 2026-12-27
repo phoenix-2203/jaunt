@@ -5,6 +5,8 @@ import { invoiceBookAbi } from "@jaunt/sdk";
 import { chainFromParam, isDeployed } from "@/lib/chains";
 import { invoiceName, isInvoiceRef, publicClient, readInvoice } from "@/lib/invoice";
 import { fmtAmount, short } from "@/lib/format";
+import { receiptPhrase } from "@/lib/receiptphrase";
+import { PaidRows } from "@/components/PaidRows";
 
 export const metadata: Metadata = { title: "Verify a payment proof", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -25,23 +27,35 @@ export default async function VerifyPage({ params, searchParams }: { params: Pro
       : false;
   const book = invoice?.book ?? c.book;
   const name = invoiceName(id);
+  // The code on a downloaded receipt opens this page too. It was made once, for whoever holds the receipt.
+  const isReceipt = phrase === receiptPhrase(id);
   return (
     <main className="page narrow">
       <section className="card">
-        <p className="eyebrow">Payment proof · invoice {name} on {c.label}</p>
+        <p className="eyebrow">{isReceipt ? "Receipt" : "Payment proof"} · invoice {name} on {c.label}</p>
         {valid && invoice ? (
           <>
             <p className="amount">{fmtAmount(invoice.amount, c.tokenDecimals)} {c.tokenSymbol}</p>
-            <p><span className="tag ok">Valid</span> Whoever made this link holds the pay code that paid invoice {name} to <span className="mono">{short(invoice.payee)}</span>.</p>
+            <p><span className="tag ok">Valid</span> {isReceipt ? "This receipt was made with the pay code that paid" : "Whoever made this link holds the pay code that paid"} invoice {name}.</p>
           </>
         ) : (
           <p><span className="tag bad">Not valid</span> This proof doesn't match invoice {name}. Ask the payer for a new one with your check phrase.</p>
         )}
         <dl className="rows">
-          <div><dt>Check phrase</dt><dd>{phrase || <span className="muted">none</span>}</dd></div>
+          {valid && invoice && (
+            <>
+              <div><dt>Paid to</dt><dd className="mono"><a href={`${c.explorer}/address/${invoice.payee}`}>{invoice.payee}</a></dd></div>
+              <PaidRows chainId={c.id} id={id} invoice={invoice} />
+            </>
+          )}
+          {!isReceipt && <div><dt>Check phrase</dt><dd>{phrase || <span className="muted">none</span>}</dd></div>}
           <div><dt>Checked by</dt><dd className="mono">{invoice?.link ? "LinkBook" : "InvoiceBook"}.verifyReceipt at <a href={`${c.explorer}/address/${book}#readContract`}>{short(book)}</a></dd></div>
         </dl>
-        <p className="muted small">Make sure the check phrase is one you chose just now. An old phrase could be a replayed proof.</p>
+        {isReceipt ? (
+          valid && <p className="muted small">This is a receipt, so anyone with a copy can open this page. To check who is holding it, ask them for a new proof with a phrase you choose.</p>
+        ) : (
+          <p className="muted small">Make sure the check phrase is one you chose just now. An old phrase could be a replayed proof.</p>
+        )}
       </section>
     </main>
   );

@@ -10,6 +10,8 @@ import { fmtAmount, fmtDate, short } from "@/lib/format";
 import { codeThatPaid } from "@/lib/codestore";
 import { usePayCodes } from "@/components/usePayCodes";
 import { CodePicker, OtherCode } from "@/components/CodePicker";
+import { receiptPhrase } from "@/lib/receiptphrase";
+import { PaidRows } from "@/components/PaidRows";
 import { ReceiptDownload } from "@/components/ReceiptDownload";
 import { PayCodeInput } from "@/components/PayCodeInput";
 
@@ -61,11 +63,14 @@ export function Receipt({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
             <dl className="rows">
               <div>
                 <dt>Paid to</dt>
-                <dd className="mono">{short(invoice.payee)}</dd>
+                <dd className="mono">{invoice.payee}</dd>
               </div>
+              <PaidRows chainId={chainId} id={invoiceId} invoice={invoice} />
               <div>
-                <dt>Receipt on chain</dt>
-                <dd className="mono">{short(invoice.receipt, 10)}</dd>
+                <dt>Receipt fingerprint</dt>
+                <dd>
+                  <span className="mono">{short(invoice.receipt, 10)}</span> <span className="muted small">Kept in the invoice contract. It isn't a transaction.</span>
+                </dd>
               </div>
               <div>
                 <dt>Was due by</dt>
@@ -77,7 +82,7 @@ export function Receipt({ chainId, invoiceId }: { chainId: 56 | 97; invoiceId: s
               id={invoiceId}
               invoice={invoice}
               note={noteMatches(invoice, note.text, note.secret) ? note.text : undefined}
-              checkUrl={() => proofLink(`Receipt for ${invoiceName(invoiceId)}`)}
+              checkUrl={() => proofLink(receiptPhrase(invoiceId))}
             />
             <p className="muted small">Made in this browser. It never shows your Zcash wallet.</p>
           </>

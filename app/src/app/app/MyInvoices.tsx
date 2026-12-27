@@ -5,6 +5,7 @@ import { CHAINS, isDeployed } from "@/lib/chains";
 import { invoiceName, isInvoiceRef, payPath, readInvoice, type Invoice } from "@/lib/invoice";
 import { fmtAmount, fmtDate } from "@/lib/format";
 import { settlementOf } from "@/lib/settlement";
+import { PaidRows } from "@/components/PaidRows";
 import { ReceiptDownload } from "@/components/ReceiptDownload";
 
 /** `secret` goes with a link invoice's note: without it the pay page can't show the note. */
@@ -101,7 +102,7 @@ export function MyInvoices() {
             return (
               <div key={`${r.chainId}:${r.id}`}>
                 <dt>
-                  {invoiceName(r.id)} · {c.label}
+                  {invoiceName(r.id)} · {c.live ? c.label : "Test only"}
                 </dt>
                 <dd>
                   {r.inv && (
@@ -114,6 +115,9 @@ export function MyInvoices() {
                   {r.inv?.paid && (
                     <details>
                       <summary>Receipt</summary>
+                      <dl className="rows">
+                        <PaidRows chainId={r.chainId} id={r.id} invoice={r.inv} />
+                      </dl>
                       <ReceiptDownload chain={c} id={r.id} invoice={r.inv} note={r.note || undefined} checkUrl={async () => `${window.location.origin}/pay/${c.key}/${r.id}`} />
                     </details>
                   )}
