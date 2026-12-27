@@ -79,6 +79,7 @@ export function RescueDemo({ id, invoice, codeHash, rule }: { id: string; invoic
             </a>
             , and only their pay code can move it.
           </p>
+          <p>With real money, this comes back as private ZEC.</p>
           <a className="btn primary" href={`/reclaim/${c.key}/${id}`}>
             Take it back
           </a>
