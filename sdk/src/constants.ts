@@ -23,4 +23,6 @@ export const DEFAULT_MAX_TIP = 20_000_000_000_000_000n;
 export const FALLBACK_DELAY_SECONDS = 90n * 24n * 60n * 60n;
 
 /** Where LinkBook is deployed, by chain id: invoices created with no transaction. */
-export const LINK_BOOKS: Record<number, Address | undefined> = {};
+export const LINK_BOOKS: Record<number, Address | undefined> = {
+  97: "0x44FAdB680A6f5FA735dEdC0e702DB7eebD0e4FEE",
+};
