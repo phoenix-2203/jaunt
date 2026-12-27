@@ -52,6 +52,16 @@ export const MISTAKES = [
 
 export const RUNS: ProofRun[] = [
   {
+    label: "A confidential swap paid this 1.50 USDT invoice: looking up its deposit address at NEAR Intents finds nothing",
+    date: "2026-12-27",
+    chainId: 56,
+    zecTx: "5776d92ef17406cd86a394b9c2f596577526c19363ce14b2e3c260e64460a7ae",
+    depositTx: "0x781e411aa7790f19c6f1fd4d10c8856b4ded76914010d9343689821d0b47e8cb",
+    executeTx: "0x9119bb7fe43f9efb530e2eca80f6f828c6ecb23c21719e9b46f980e1eff85459",
+    invoiceId: "3",
+    note: "Paid by the builder with Noir. The ZEC deposit and the USDT payout are still public, a minute apart and close in value, so someone could guess they match.",
+  },
+  {
     label: "The first of two payments for the same 1.50 USDT invoice settled it. The second was taken back: see above",
     date: "2026-12-26",
     chainId: 56,
@@ -102,8 +112,8 @@ export const RUNS: ProofRun[] = [
   },
 ];
 
-/** From the Zcash transaction to the invoice being paid, for the four mainnet payments: 153, 83, 136 and 204 seconds. */
-export const MEASURED = { payments: 4, fastestSeconds: 83, slowestSeconds: 204 };
+/** From the Zcash transaction to the invoice being paid, for the five mainnet payments: 153, 83, 136, 204 and 84 seconds. */
+export const MEASURED = { payments: 5, fastestSeconds: 83, slowestSeconds: 204 };
 
 export const TESTS = {
   solidity: 58,
