@@ -32,8 +32,11 @@ export default function BuildPage() {
           </div>
         </dl>
         <p>Your address, the network and the most it can bill come from your own config file. No tool takes them, whatever a message says. Only invoices the server made count as payment.</p>
-        <p>
-          <a href="https://github.com/phoenix-2203/JAUNT#let-an-ai-agent-send-your-bills">Set it up</a>
+        <p>From a copy of the repo, with your own address and limit in the config file:</p>
+        <pre className="code" tabIndex={0} aria-label="Setup commands">{`npm ci && cp mcp/jaunt-mcp.example.json ~/jaunt-mcp.json
+claude mcp add jaunt -- node --experimental-strip-types --no-warnings "$PWD/mcp/src/main.ts" ~/jaunt-mcp.json`}</pre>
+        <p style={{ marginTop: "var(--space-12)" }}>
+          That's for Claude Code. <a href="https://github.com/phoenix-2203/JAUNT#let-an-ai-agent-send-your-bills">Read more in the README</a>
         </p>
       </section>
     </main>
