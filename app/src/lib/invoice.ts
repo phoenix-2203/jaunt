@@ -1,4 +1,4 @@
-import { createPublicClient, http, keccak256, stringToHex, type Address, type Hex, type PublicClient } from "viem";
+import { BaseError, ContractFunctionRevertedError, ContractFunctionZeroDataError, createPublicClient, fallback, http, keccak256, stringToHex, type Address, type Hex, type PublicClient } from "viem";
 import { decodeLinkRef, DEFAULT_MAX_TIP, holdAction, invoiceBookAbi, invoicePayment, jauntFactoryViewAbi, LINK_REF, linkBookAbi, linkInvoiceId, linkMemo, linkName, predictVault, type Action, type PayKeys } from "@jaunt/sdk";
 import type { JauntChain } from "./chains";
 
@@ -16,14 +16,26 @@ export type Invoice = {
   receipt: Hex;
 };
 
+/** The first node that answers. If one refuses or is down, the next is asked. */
+export const nodes = (c: JauntChain) => fallback(c.rpcUrls.map((u) => http(u, { retryCount: 1, timeout: 8_000 })), { retryCount: 1 });
+
 const clients = new Map<number, PublicClient>();
 export function publicClient(c: JauntChain): PublicClient {
   let pc = clients.get(c.id);
   if (!pc) {
-    pc = createPublicClient({ chain: c.chain, transport: http(c.rpcUrl) }) as PublicClient;
+    pc = createPublicClient({ chain: c.chain, transport: nodes(c) }) as PublicClient;
     clients.set(c.id, pc);
   }
   return pc;
+}
+
+class BadLink extends Error {}
+
+/** Why an invoice couldn't be read. Only a bad link is the link's fault: a node that's down says nothing about it. */
+export function whyUnread(e: unknown): "damaged" | "missing" | "unreachable" {
+  if (e instanceof BadLink) return "damaged";
+  const refused = e instanceof BaseError && e.walk((x) => x instanceof ContractFunctionRevertedError || x instanceof ContractFunctionZeroDataError);
+  return refused ? "missing" : "unreachable";
 }
 
 /** What a link names an invoice by: a number for one stored on chain, or the terms themselves. */
@@ -35,7 +47,7 @@ export const invoiceName = (ref: string) => `#${LINK_REF.test(ref) ? linkName(re
 export async function readInvoice(c: JauntChain, ref: string): Promise<Invoice> {
   if (LINK_REF.test(ref)) {
     const t = c.linkBook && c.token && decodeLinkRef(BigInt(c.id), c.linkBook, c.token, ref);
-    if (!t || !c.linkBook) throw new Error("This link is incomplete or damaged.");
+    if (!t || !c.linkBook) throw new BadLink("This link is incomplete or damaged.");
     const id = linkInvoiceId(BigInt(c.id), c.linkBook, t);
     const receipt = await publicClient(c).readContract({ address: c.linkBook, abi: linkBookAbi, functionName: "receiptOf", args: [id] });
     return { ...t, id, book: c.linkBook, link: true, receipt, paid: BigInt(receipt) !== 0n };

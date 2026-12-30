@@ -8,6 +8,8 @@ export type JauntChain = {
   label: string;
   chain: Chain;
   rpcUrl: string;
+  /** rpcUrl first, then the nodes to ask when it doesn't answer. */
+  rpcUrls: string[];
   explorer: string;
   factory?: Address;
   book?: Address;
@@ -22,6 +24,7 @@ export type JauntChain = {
   /** Executor service for this chain (executor/). */
   executorUrl: string;
 };
+import { rpcNodes } from "./rpc";
 
 const addr = (v: string | undefined) => (v && /^0x[0-9a-fA-F]{40}$/.test(v) ? (v as Address) : undefined);
 
@@ -31,7 +34,8 @@ export const CHAINS: Record<56 | 97, JauntChain> = {
     key: "bsc",
     label: "BNB Smart Chain",
     chain: bsc,
-    rpcUrl: process.env.NEXT_PUBLIC_BSC_RPC_URL || "https://bsc-rpc.publicnode.com",
+    rpcUrl: rpcNodes(56, process.env.NEXT_PUBLIC_BSC_RPC_URL)[0],
+    rpcUrls: rpcNodes(56, process.env.NEXT_PUBLIC_BSC_RPC_URL),
     explorer: "https://bscscan.com",
     // Deployed Dec 26, 2026. Set these to an empty value to switch mainnet off.
     factory: addr(process.env.NEXT_PUBLIC_BSC_FACTORY ?? "0x8914a780af469CbA642584FA70641474C4e24526"),
@@ -48,7 +52,8 @@ export const CHAINS: Record<56 | 97, JauntChain> = {
     key: "bsc-testnet",
     label: "BNB testnet",
     chain: bscTestnet,
-    rpcUrl: process.env.NEXT_PUBLIC_BSC_TESTNET_RPC_URL || "https://bsc-testnet-rpc.publicnode.com",
+    rpcUrl: rpcNodes(97, process.env.NEXT_PUBLIC_BSC_TESTNET_RPC_URL)[0],
+    rpcUrls: rpcNodes(97, process.env.NEXT_PUBLIC_BSC_TESTNET_RPC_URL),
     explorer: "https://testnet.bscscan.com",
     factory: addr(process.env.NEXT_PUBLIC_BSC_TESTNET_FACTORY),
     book: addr(process.env.NEXT_PUBLIC_BSC_TESTNET_BOOK),

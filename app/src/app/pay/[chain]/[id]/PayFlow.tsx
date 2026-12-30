@@ -6,7 +6,7 @@ import QRCode from "qrcode";
 import { getNoirWallet } from "@noir-wallet/sdk";
 import { assertQuote, jauntFactoryViewAbi, newPayKeys, ONE_CLICK_ASSETS, payKeysFromCode, receiptFor, refundWalletFromCode, zip321Uri, type FallbackRule, type OneClickQuote, type OneClickQuoteResponse, type PayKeys } from "@jaunt/sdk";
 import { CHAINS, isDeployed } from "@/lib/chains";
-import { erc20Abi, invoiceName, noteMatches, payPath, planInvoicePayment, publicClient, readInvoice, RELAY_TIP, vaultCodeHash, type Invoice, type PayPlan } from "@/lib/invoice";
+import { erc20Abi, invoiceName, noteMatches, payPath, planInvoicePayment, publicClient, readInvoice, RELAY_TIP, vaultCodeHash, whyUnread, type Invoice, type PayPlan } from "@/lib/invoice";
 import { fmtAmount, fmtDate, fmtDuration, short } from "@/lib/format";
 import { browserStores, codeThatPaid, keepCode, keptCodes, setTabCode, tabCode, type KeptCode } from "@/lib/codestore";
 import { paidBefore, rememberPayee } from "@/lib/payees";
@@ -62,12 +62,24 @@ export function PayFlow({ chainId, invoiceId, newCodeRule }: { chainId: 56 | 97;
   // Load the invoice and the factory's vault code hash.
   useEffect(() => {
     if (!isDeployed(c)) return setError(`Jaunt isn't deployed on ${c.label} yet.`);
+    const factory = c.factory;
     let live = true;
-    Promise.all([readInvoice(c, invoiceId), vaultCodeHash(c, c.factory)])
-      .then(([inv, h]) => live && (setInvoice(inv), setCodeHash(h)))
-      .catch(() => live && setError(/^\d+$/.test(invoiceId) ? "This invoice doesn't exist on chain." : "This link is incomplete or damaged. Ask the person who sent it for a new one. Don't send anything."));
+    let again: ReturnType<typeof setTimeout>;
+    const load = () =>
+      Promise.all([readInvoice(c, invoiceId), vaultCodeHash(c, factory)])
+        .then(([inv, h]) => live && (setInvoice(inv), setCodeHash(h), setError("")))
+        .catch((e) => {
+          if (!live) return;
+          const why = whyUnread(e);
+          if (why === "damaged") return setError("This link is incomplete or damaged. Ask the person who sent it for a new one. Don't send anything.");
+          if (why === "missing") return setError("This invoice doesn't exist on chain.");
+          setError(`${c.label} isn't answering right now. Your link is fine, and this page keeps trying. Don't send anything until the invoice shows.`);
+          again = setTimeout(load, 5000);
+        });
+    void load();
     return () => {
       live = false;
+      clearTimeout(again);
     };
   }, [c, invoiceId]);
 

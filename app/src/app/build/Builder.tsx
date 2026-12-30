@@ -5,7 +5,7 @@ import type { Hex } from "viem";
 import { formatUnits } from "viem";
 import { encodeLinkRef, linkMemo, newLinkSecret, newPayKeys, zecToBscQuoteBody, type PayKeys } from "@jaunt/sdk";
 import { CHAINS } from "@/lib/chains";
-import { invoiceName, isInvoiceRef, planInvoicePayment, readInvoice, vaultCodeHash, type Invoice } from "@/lib/invoice";
+import { invoiceName, isInvoiceRef, planInvoicePayment, readInvoice, vaultCodeHash, whyUnread, type Invoice } from "@/lib/invoice";
 import { SNIPPET } from "@/data/snippet";
 import { short } from "@/lib/format";
 import { Arrow } from "@/components/Arrow";
@@ -52,7 +52,7 @@ export function Builder() {
     let live = true;
     readInvoice(c, ref).then(
       (inv) => live && (inv.amount > 0n ? setInvoice(inv) : setErr(`Invoice ${invoiceName(ref)} doesn't exist on testnet.`)),
-      () => live && setErr(/^\d+$/.test(ref) ? `Invoice ${invoiceName(ref)} doesn't exist on testnet.` : "That link is incomplete or damaged, or testnet didn't answer."),
+      (e) => live && setErr({ damaged: "That link is incomplete or damaged.", missing: `Invoice ${invoiceName(ref)} doesn't exist on testnet.`, unreachable: "BNB testnet isn't answering right now. Try again in a moment." }[whyUnread(e)]),
     );
     return () => {
       live = false;

@@ -1,19 +1,9 @@
 import type { NextConfig } from "next";
-
-const origin = (u: string | undefined, fallback: string) => {
-  try {
-    return new URL(u || fallback).origin;
-  } catch {
-    return new URL(fallback).origin;
-  }
-};
+import { rpcNodes } from "./src/lib/rpc";
 
 // 'wasm-unsafe-eval' lets the page run its own bundled module that makes one-time Zcash addresses; it doesn't allow eval.
-// The browser only talks to this app and the two RPC endpoints. Nothing else may load or connect.
-const rpc = [
-  origin(process.env.NEXT_PUBLIC_BSC_RPC_URL, "https://bsc-rpc.publicnode.com"),
-  origin(process.env.NEXT_PUBLIC_BSC_TESTNET_RPC_URL, "https://bsc-testnet-rpc.publicnode.com"),
-];
+// The browser only talks to this app and the BNB Chain nodes it reads from. Nothing else may load or connect.
+const rpc = [...rpcNodes(56, process.env.NEXT_PUBLIC_BSC_RPC_URL), ...rpcNodes(97, process.env.NEXT_PUBLIC_BSC_TESTNET_RPC_URL)].map((u) => new URL(u).origin);
 const dev = process.env.NODE_ENV !== "production";
 const csp = [
   "default-src 'self'",
