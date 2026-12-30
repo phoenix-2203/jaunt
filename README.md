@@ -143,7 +143,7 @@ npm run demo --workspace mcp -- ~/jaunt-mcp.json           # a scripted agent th
 
 In the demo's testnet run on Dec 27, 2026, the agent was told "I paid" too early and waited. It delivered the report one second after [the payment](https://testnet.bscscan.com/tx/0xfca7a90669bacb3401a0bcb33e3076d30579648e7b9d19fb4f1b0a4b71069f41) landed. A browser script stood in for the person paying, with test money.
 
-On Dec 30, 2026 an AI model called the same tools itself on testnet, through a small client: it made invoice `#2XHB-D3BE`, was told "I already paid", got `open` and waited, then got `paid` after [the payment](https://testnet.bscscan.com/tx/0xc7d81a48b675e34d805af43b59ec235107d36a507760bf724c70048f9d3db982). A browser script played the customer and paid. This run is in the video.
+On Dec 30, 2026 Claude ran the same tools itself on testnet, through a small terminal client. It billed 5 test USDT for a ZEC report, was told "I already paid", got `open` and waited, then got `paid` after [the payment](https://testnet.bscscan.com/tx/0xbb9eeedabbdf811a627024ca00ae039e2f66a38c95d8ff359622c460c22abb95) and handed over the report. A second payment for the same bill couldn't reach the merchant or the agent, and [its payer took it back](https://testnet.bscscan.com/tx/0xff36843a286f2ecd3ae82d6d711e9126a548a2f062d49d92df82484d36a88311) with a pay code. A script played the customer. The demo video shows the screen recording.
 
 ## What has been verified
 
