@@ -191,6 +191,19 @@ summary { cursor: pointer; color: var(--text-secondary); }
 .steps span { color: var(--text-secondary); font-size: var(--t-small); line-height: var(--t-small-lh); }
 .steps em { font-family: var(--font-mono); font-size: var(--t-caption); font-style: normal; color: var(--text-tertiary); }
 
+/* AI agents: the log of a real run */
+.who.agent-points { margin-block: var(--space-24); }
+.agent-run { margin: 0; min-width: 0; }
+.agent-log { background: var(--board); color: var(--board-cell-ink); border-radius: var(--radius-lg); padding: var(--space-20) var(--space-24); font-family: var(--font-mono); font-size: var(--t-caption); line-height: 1.6; }
+.agent-log p { margin: 0 0 var(--space-12); overflow-wrap: anywhere; }
+.agent-log p:last-child { margin: 0; }
+.agent-log i { font-style: normal; color: var(--board-muted); margin-right: var(--space-6); }
+.agent-log b { color: var(--board-cell-ink); }
+.agent-log em { font-style: normal; font-weight: var(--w-semibold); color: var(--paid); }
+.agent-log em.open { color: var(--board-warn); }
+.agent-log small { display: block; font-size: inherit; color: var(--board-muted); }
+.agent-run figcaption { margin-top: var(--space-12); font-size: var(--t-small); color: var(--text-tertiary); }
+
 /* Bento of product mocks */
 .bento { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-16); }
 .bento-card { position: relative; grid-column: span 2; background: var(--surface); border: var(--hairline) solid var(--border); border-radius: var(--radius-lg); padding: var(--space-24); display: flex; flex-direction: column; gap: var(--space-20); box-shadow: var(--shadow-xs); }

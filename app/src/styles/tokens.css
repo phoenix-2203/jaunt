@@ -221,6 +221,7 @@
   --board-cell-ink: var(--snow);
   --board-live: var(--blue-300);
   --board-muted: var(--ink-400);
+  --board-warn: var(--amber-200);
   --board-rule: var(--white-a10);
   --qr-bg: var(--white);
   --dark-band: var(--night-950);
@@ -287,6 +288,7 @@
   --board-cell-ink: var(--snow);
   --board-live: var(--blue-300);
   --board-muted: var(--ink-400);
+  --board-warn: var(--amber-200);
   --board-rule: var(--white-a10);
   --qr-bg: var(--white);
   --dark-band: var(--night-950);

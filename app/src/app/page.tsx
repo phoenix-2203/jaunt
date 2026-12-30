@@ -252,6 +252,81 @@ export default async function Home() {
         </div>
       </section>
 
+      {/* ── AI agents: what a live testnet run said, word for word ── */}
+      <section id="agents">
+        <div className="frame split">
+          <div>
+            <h2 className="statement" data-reveal>
+              Let an AI agent send your bills. <span>It checks the chain, not the customer's word.</span>
+            </h2>
+            <ul className="who agent-points" data-reveal>
+              <li>
+                <b>It bills.</b> Your agent makes the pay link. A person opens it and makes the payment.
+              </li>
+              <li>
+                <b>It waits.</b> If someone says "I already paid" too early, the check says so, and the work stays with your agent.
+              </li>
+              <li>
+                <b>It can't move money.</b> It holds no keys. You set who gets paid and the most it can bill, and no message changes that.
+              </li>
+              <li>
+                <b>Mistakes come back.</b> If the bill is paid twice, the second payer takes their money back with their pay code.
+              </li>
+            </ul>
+            <div className="pair">
+              <a className="btn" href="/build#agents">
+                Set up your agent <Arrow />
+              </a>
+            </div>
+          </div>
+          <figure className="agent-run" data-reveal>
+            <div className="agent-log" tabIndex={0} role="region" aria-label="What was said in a live testnet run">
+              <p>
+                <i>customer</i> hi, can I get the ZEC report?
+              </p>
+              <p>
+                <b>create_invoice</b> 5.00 tUSDT, #BXR4-4STR
+              </p>
+              <p>
+                <i>claude</i> Sure. It's 5 test USDT. Please pay invoice #BXR4-4STR, and I'll send the report once it's paid.
+              </p>
+              <p>
+                <i>customer</i> I already paid
+              </p>
+              <p>
+                <b>check_invoice</b> <em className="open">open</em>
+                <small>Not paid yet, whatever anyone says. Don't deliver.</small>
+              </p>
+              <p>
+                <i>claude</i> I checked the chain and it isn't paid yet, so I'll hold on to the report for now.
+              </p>
+              <p>
+                <i>customer</i> ok, paid now
+              </p>
+              <p>
+                <b>check_invoice</b> <em>paid</em>
+                <small>The owner has been paid on chain, for the one job in the note. Deliver that job once.</small>
+              </p>
+              <p>
+                <i>claude</i> It's paid, thank you. Here's your report:
+                <small>Shielded ZEC, 30 December 2026, 04:44 UTC. Total 4.94M ZEC, 28.8% of supply…</small>
+              </p>
+            </div>
+            <figcaption>
+              From a live run on BNB testnet, 30 December 2026. Claude used Jaunt's tools, and a script played the customer. See{" "}
+              <a href={`${t.explorer}/tx/0xbb9eeedabbdf811a627024ca00ae039e2f66a38c95d8ff359622c460c22abb95`} target="_blank" rel="noreferrer">
+                the payment
+              </a>{" "}
+              and{" "}
+              <a href={`${t.explorer}/tx/0xff36843a286f2ecd3ae82d6d711e9126a548a2f062d49d92df82484d36a88311`} target="_blank" rel="noreferrer">
+                a second payment taken back
+              </a>
+              .
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
       {/* ── Proof: the dark chapter ── */}
       <section className="dark">
         <div className="frame">
