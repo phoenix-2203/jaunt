@@ -46,6 +46,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </a>
           <nav>
             <a href="/#how">How it works</a>
+            <a href="/#agents">AI agents</a>
             <a href="/proof">Proof</a>
             <a href="/build">Build</a>
             <a className="keep btn primary" href="/app">
@@ -75,6 +76,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <h4>Product</h4>
               <a href="/app">Create invoice</a>
               <a href="/#how">How it works</a>
+              <a href="/#agents">AI agents</a>
               <a href="/proof">Proof</a>
               <a href="/build">Build with the SDK</a>
             </div>
