@@ -149,7 +149,7 @@ In the demo's testnet run on Dec 27, 2026, the agent was told "I paid" too early
 |---|---|---|
 | Contract tests | 58 pass, incl. 5 invariants over 512 random sequences each | `npm test --workspace contracts` |
 | Integration tests on a local chain | 33 pass (SDK parity, executor, race, policy, the 90-day fallback, link invoices, the record of payments, the MCP server) | same |
-| SDK, executor, MCP server and app unit tests | 21 + 2 + 16 + 11 pass | `npm test --workspace sdk`, `--workspace executor`, `--workspace mcp`, `--workspace app` |
+| SDK, executor, MCP server and app unit tests | 21 + 2 + 16 + 13 pass | `npm test --workspace sdk`, `--workspace executor`, `--workspace mcp`, `--workspace app` |
 | Real BSC-USD on a mainnet fork | 2 pass; paying an invoice through a new Jaunt address costs 317,427 gas | `BSC_RPC_URL=… npm run test:fork --workspace contracts` |
 | Browser walk | create, pay, execute, receipt, a receipt opened 6,000 blocks later, forged proof rejected, money taken back, wallet invoice; then two windows with two pay codes, a duplicate, too little, too much and too late | `./scripts/e2e-local.sh` |
 | Real testnet payments that go wrong | too little, too much and too late all come back through the live relay | `scripts/testnet-mistakes.mts` |
